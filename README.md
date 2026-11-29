@@ -105,7 +105,7 @@ finally:
     aether.application.finalize_serve(cfg)
 ```
 
-Dogfood example: `examples/hello_api` (`GET/POST/PUT/DELETE /api/users…`).
+Dogfood: in-tree `examples/hello_api` (`/api/users…`) and the sibling reference app [`aether-demo`](../aether-demo) (Postgres + JWT + OpenAPI + health/drain).
 
 ---
 
@@ -339,10 +339,14 @@ Built-in routes: `GET /health`, `GET /metrics`, and when OpenAPI is on: `GET /op
 
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Scopes (Application / Worker / Request): [docs/SCOPE.md](docs/SCOPE.md)
+- Operations (LB / drain / logs / pins): [docs/OPERATIONS.md](docs/OPERATIONS.md)
+- 1.0 API surface: [docs/API_1.0.md](docs/API_1.0.md)
+- Semver policy: [docs/SEMVER.md](docs/SEMVER.md)
 - Nox limitations (upstream evidence): [docs/NOX_LIMITATIONS.md](docs/NOX_LIMITATIONS.md)
 - Queue leases / at-least-once: [docs/QUEUE.md](docs/QUEUE.md)
 - Benchmarks (Aether vs NestJS vs Gin vs Axum): [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 - Perf notes: [docs/PERF.md](docs/PERF.md)
+- Reference backend (dogfood): [`aether-demo`](../aether-demo)
 
 ## Serve note
 

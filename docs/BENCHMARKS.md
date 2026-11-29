@@ -29,6 +29,10 @@ Requires: `wrk`, `curl`, `noxc`, Go, Node/npm, Rust (`cargo`).
 
 Raw wrk logs land in `benchmarks/results/*.txt` (gitignored).
 
+### 1.0 comparison package (onaylı makine)
+
+Aether **0.17+ / 1.0 aday** karşılaştırması aynı `benchmarks/run.sh` + aynı wrk ayarları ile yapılır. **Kapı:** yalnız sen “makine boş, ölçüm yap” dedikten sonra. Sonuçlar bu dosyaya yeni bir “same-session” tablosu olarak eklenir; eski tablolar tarihsel kalır. FastAPI satırı istenirse aynı ping/echo sözleşmesiyle `benchmarks/` altına eklenir — ölçümden önce, çekirdeğe değil bench klasörüne.
+
 ## Fairness notes
 
 - Nest uses the default Express adapter (common Nest production path).
@@ -68,6 +72,23 @@ Bare Nox ping on the same settings: LLVM 227633 req/s (p99 629us), `--release` 1
 | 8 | 198956 | 513us | 296 | 189052 | 544us | 393 | 2 |
 
 Adding workers did not raise throughput. The listen process used more CPU. Accept stayed on one worker at 1, 2, and 4, and two workers appeared at 8. The extra workers are running. They are not taking the wrk connections. That run was on Nox **2.1.186**, before Nox **2.1.195** shared one listen socket across macOS/Windows `serve_multicore*` workers. Re-measure before treating these rows as the current floor. `scripts/smoke_worker_bind.sh` still checks that more than one worker boots when requests are spread on purpose.
+
+## Scale record (pending — Aether 0.17.0 / Nox 2.2.113)
+
+**Kapı:** Bu tablo yalnızca makine boşken ve açık “ölçüm yap” onayından sonra doldurulur. Claude Code / ağır arka plan varken ölçüm yok.
+
+Komut (onay sonrası):
+
+```sh
+# Aether v0.17.0 + noxc 2.2.113, idle machine
+./scripts/smoke_scale.sh
+# gerekirse:
+./scripts/smoke_load.sh
+```
+
+Kaydedilecekler: workers ∈ {1,2,4,8} için ping/echo RPS + p99, max CPU%, `/__worker` `boot_id` çeşitliliği, non-2xx / read errors. Eski 2026-11-16 tablosu tarihsel kalır.
+
+Ürün yorumu (ölçümden sonra yazılır): accept dağılımı düzeldiyse satırlar güncellenir; hâlâ zayıfsa olgun karar `workers=1` + LB olarak net yazılır.
 
 ## Results
 

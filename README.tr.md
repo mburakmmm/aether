@@ -193,9 +193,9 @@ metrics, queue lease token + reclaim→DLQ.
 - WebSocket oda / broadcast + token auth
 - `/metrics`
 
-Örnek uygulama: `examples/hello_api`.
+Dogfood: `examples/hello_api` ve kardeş referans uygulama [`aether-demo`](../aether-demo) (Postgres + JWT + OpenAPI + health/drain).
 
-Detaylı İngilizce README: [README.md](README.md) · mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Nox limitleri: [docs/NOX_LIMITATIONS.md](docs/NOX_LIMITATIONS.md) · kuyruk: [docs/QUEUE.md](docs/QUEUE.md) · benchmark: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+Detaylı İngilizce README: [README.md](README.md) · mimari: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · operasyon: [docs/OPERATIONS.md](docs/OPERATIONS.md) · 1.0 yüzeyi: [docs/API_1.0.md](docs/API_1.0.md) · semver: [docs/SEMVER.md](docs/SEMVER.md) · Nox limitleri: [docs/NOX_LIMITATIONS.md](docs/NOX_LIMITATIONS.md) · kuyruk: [docs/QUEUE.md](docs/QUEUE.md) · benchmark: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 ## Lisans
 

@@ -1,0 +1,51 @@
+# Aether 1.0 public API surface (freeze candidate)
+
+Anything listed here is covered by the semver policy in [`SEMVER.md`](SEMVER.md). Unlisted modules under the package root may change without a major bump until promoted here.
+
+## Modules (import paths)
+
+| Import | Role |
+|--------|------|
+| `aether.application` | `Application`, `boot_for_serve`, `boot_with_config`, `dispatch_from_parts`, `finalize_serve`, `arm_drain`, `EMPTY_HEADERS` |
+| `aether.server` | Listen/serve helpers, `print_listen`, `effective_workers`, `apply_pool_workers`, TLS helpers |
+| `aether.config` | `Config`, `load`, `defaults`, env knobs |
+| `aether.module` | `ModuleBuilder`, `RouteOptions`, route registration |
+| `aether.context` | `HttpContext`, TaskLocal begin/finish, request values |
+| `aether.response` | `json_ok` / `json_created` / `json_no_content`, headers, cookies |
+| `aether.errors` | `HttpError` hierarchy |
+| `aether.dto` | `DtoSchema`, validation helpers |
+| `aether.guard` | `bearer`, `api_key`, `jwt_bearer`, … |
+| `aether.pipe` | Validation pipes |
+| `aether.interceptor` | `InterceptorFns`, `make_interceptor` |
+| `aether.jwt` | `encode` / `decode` (HS256 + Aether time policy) |
+| `aether.openapi` / `aether.swagger` | OpenAPI doc + Swagger UI routes |
+| `aether.logx` | Redacting structured log helpers |
+| `aether.lifecycle` | Drain flag, `is_stopping`, `begin_shutdown`, `request_shutdown` |
+| `aether.testing` | In-process HTTP helpers for tests |
+
+## Config env (stable names)
+
+`AETHER_PORT`, `AETHER_HOST`, `AETHER_WORKERS`, `AETHER_IPV6`, `AETHER_IPV6_ONLY`, `AETHER_OPENAPI`, `AETHER_LOG_REQUESTS`, `AETHER_REQUEST_ID`, `AETHER_LOG_LEVEL`, `AETHER_METRICS`, `AETHER_METRICS_ROUTES`, `AETHER_RATE_LIMIT*`, `AETHER_TRUST_X_FORWARDED_FOR`, `AETHER_TRUSTED_PROXIES`, `AETHER_REQUEST_HEADERS`, `AETHER_SHUTDOWN_ROUTE`, `AETHER_DRAIN_TIMEOUT_MS`, `AETHER_STOP_POLL_MS`, `AETHER_HTTP2`, `AETHER_HTTP3`, `AETHER_JSON`, TLS paths, body/header limits.
+
+Process env consumed by Nox (not Aether-owned, but documented): `NOX_POOL_WORKERS`.
+
+## Explicitly out of 1.0 core
+
+- ORM / Postgres / MySQL drivers inside the Aether package
+- Noxen / Pulse / Quartz / Sentinel adapters
+- Gateway-class DDoS / global rate store
+- GraphQL or gRPC router
+- Decorator / `isinstance` Nest class model
+
+Reference proof: sibling **aether-demo**.
+
+## 1.0 candidate checklist
+
+- [x] Nox floor pinned (≥ 2.2.113 for 0.17 / 1.0 target)
+- [x] Operations contract published (`docs/OPERATIONS.md`)
+- [x] Public surface listed (this file)
+- [x] Semver / breaking policy (`docs/SEMVER.md`)
+- [x] Pin matrix recorded
+- [ ] Dogfood (`aether-demo`) green on a clean machine for a sustained period
+- [ ] Onaylı karşılaştırma benchmark (Gin/Axum/FastAPI) on an idle machine — **ölçüm kapısı**
+- [ ] Tag `v1.0.0` after the above

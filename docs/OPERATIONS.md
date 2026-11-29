@@ -1,0 +1,74 @@
+# Operations contract (Aether)
+
+How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](SCOPE.md). Demo application: sibling [`aether-demo`](../../aether-demo).
+
+## Bind and process shape
+
+| Knob | Role |
+|------|------|
+| `AETHER_HOST` | Empty / `0.0.0.0` = all interfaces. IPv4/IPv6 **literal** → `nox.http.configure(bind_address=...)`. Hostname fails boot. |
+| `AETHER_PORT` | Listen port (also names the drain directory `/tmp/aether-life-<port>/`). |
+| `AETHER_WORKERS` | OS accept workers for `serve_multicore*`. Default **1**. |
+| `NOX_POOL_WORKERS` | Nox M:N pool size. Export equal to `AETHER_WORKERS` before exec. |
+| `AETHER_IPV6` / `AETHER_IPV6_ONLY` | Dual-stack / v6-only; see `NOX_LIMITATIONS.md`. |
+
+**Product default for maturity:** `AETHER_WORKERS=1` plus an external load balancer when you need horizontal scale. Multicore is opt-in when all mutable state is external (DB, Redis, etc.). In-memory `RateStore` and `Metrics` stay **worker-local**.
+
+## Health and drain order
+
+1. LB marks the instance in service while `GET /health` returns **200**.
+2. Start drain: `POST /__aether/shutdown` (only if `AETHER_SHUTDOWN_ROUTE=1`) or write the stopping file / call `request_shutdown` from the supervisor.
+3. While draining, `GET /health` and application traffic return **503** (LB removes the instance). Accept may still be open during the 503 window.
+4. `request_shutdown` / SIGTERM stop accept; in-flight work has `AETHER_DRAIN_TIMEOUT_MS` (default 10000).
+5. Process exits; supervisor runs process-once cleanup (migrate is **not** inside `build()`).
+
+## Proxy and client identity
+
+- `AETHER_TRUST_X_FORWARDED_FOR=1` requires `AETHER_TRUSTED_PROXIES` (address or CIDR) and `AETHER_REQUEST_HEADERS=1`.
+- Client for rate-limit / identity = rightmost XFF hop that is not itself trusted. Canonical IP forms share one key.
+- Bare handle (`AETHER_REQUEST_HEADERS=0`) still passes the socket peer; it cannot prove XFF.
+
+## Structured request log (minimum fields)
+
+When emitting access logs (built-in `AETHER_LOG_REQUESTS` and/or an app interceptor via `aether.logx`):
+
+| Field | Meaning |
+|-------|---------|
+| `request_id` | UUID v7 when `AETHER_REQUEST_ID=1` |
+| `method` | HTTP method |
+| `path` | Normalized path (no query) |
+| `status` | Response status |
+| `elapsed` / `elapsed_ms` | Monotonic duration |
+
+`aether.logx` redacts secret field names (`password`, `token`, `authorization`, …) and masks `key=value` assignments. Keep that behavior; do not log raw bearer tokens.
+
+Built-in line form (`AETHER_LOG_REQUESTS=1`):
+
+```text
+METHOD /path -> STATUS ELAPSEDms id=REQUEST_ID
+```
+
+JSON form (demo interceptor): `aether.logx.info("http_request", {method, path, status, elapsed_ms})` — `request_id` is injected by `request_fields`.
+
+## Metrics
+
+`GET /metrics` is **`scope: "worker"`**, not a process aggregate. With `workers>1`, either scrape each worker behind a sticky path, turn metrics off (`AETHER_METRICS=0`), or export from an external backend. Optional OTel/exporter packages stay **out of core**.
+
+## Rate limit
+
+In-memory limiter is worker-local. Prefer gateway/proxy quotas for cluster-wide caps. See `SCOPE.md`.
+
+## Pin matrix (runtime)
+
+| Aether | Nox floor |
+|--------|-----------|
+| 0.17.x | ≥ 2.2.113 |
+| 1.0.x (target) | ≥ 2.2.113 (or the floor frozen at tag day) |
+
+## Checklist before production traffic
+
+- [ ] `AETHER_WORKERS` and `NOX_POOL_WORKERS` agreed with the ops model
+- [ ] `/health` wired in the LB; drain order rehearsed
+- [ ] Secrets only in env (`DEMO_JWT_SECRET`, DB URL); never in images
+- [ ] OpenAPI off or internal-only in production if unused (`AETHER_OPENAPI=0`)
+- [ ] Request logs on with redaction; no PII in custom fields without review
