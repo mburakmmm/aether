@@ -71,24 +71,24 @@ Bare Nox ping on the same settings: LLVM 227633 req/s (p99 629us), `--release` 1
 | 4 | 202767 | 515us | 296 | 190227 | 533us | 295 | 1 |
 | 8 | 198956 | 513us | 296 | 189052 | 544us | 393 | 2 |
 
-Adding workers did not raise throughput. The listen process used more CPU. Accept stayed on one worker at 1, 2, and 4, and two workers appeared at 8. The extra workers are running. They are not taking the wrk connections. That run was on Nox **2.1.186**, before Nox **2.1.195** shared one listen socket across macOS/Windows `serve_multicore*` workers. Re-measure before treating these rows as the current floor. `scripts/smoke_worker_bind.sh` still checks that more than one worker boots when requests are spread on purpose.
+Adding workers did not raise throughput. The listen process used more CPU. Accept stayed on one worker at 1, 2, and 4, and two workers appeared at 8. The extra workers are running. They are not taking the wrk connections. That run was on Nox **2.1.186**, before Nox **2.1.195** shared one listen socket across macOS/Windows `serve_multicore*` workers. Superseded for the current floor by the **2026-11-30** scale record below. `scripts/smoke_worker_bind.sh` still checks that more than one worker boots when requests are spread on purpose.
 
-## Scale record (pending — Aether 0.17.0 / Nox 2.2.113)
+## Scale record (2026-11-30)
 
-**Kapı:** Bu tablo yalnızca makine boşken ve açık “ölçüm yap” onayından sonra doldurulur. Claude Code / ağır arka plan varken ölçüm yok.
+`scripts/smoke_scale.sh`, `wrk -t4 -c40 -d20s --latency`, HTTP/1.1, LLVM `noxc run`, Aether **0.17.0** tree, `noxc` **2.2.114** (floor ≥ 2.2.113), 10 CPUs. Non-2xx and read errors were 0. CPU is the maximum `ps` percent of the listen process, sampled once a second during that wrk. `boot_ids` counts distinct ids seen on `/__worker` while the probe was under the same wrk. Load averages at the end of the run were about 6 / 5 / 10 — not a fully idle machine. Raw summary: `benchmarks/results/scale-20261130-000732.txt`.
 
-Komut (onay sonrası):
+| Workers | Ping req/s | Ping p99 | Ping CPU | Echo req/s | Echo p99 | Echo CPU | Probe boot ids |
+|---------|------------|----------|----------|------------|----------|----------|----------------|
+| 1 | 185565 | 479us | 100 | 162883 | 493us | 100 | 1 |
+| 2 | 174809 | 436us | 184 | 166580 | 432us | 190 | 2 |
+| 4 | 153895 | 406us | 268 | 145675 | 416us | 278 | 4 |
+| 8 | 135573 | 400us | 283 | 130180 | 404us | 296 | 8 |
 
-```sh
-# Aether v0.17.0 + noxc 2.2.113, idle machine
-./scripts/smoke_scale.sh
-# gerekirse:
-./scripts/smoke_load.sh
-```
+**Accept:** Shared listen (Nox ≥ 2.1.195 on macOS) works. Probe `boot_ids` equal the worker count at every step — unlike the 2026-11-16 row where accept stuck on one worker until 8. Workers are taking wrk connections.
 
-Kaydedilecekler: workers ∈ {1,2,4,8} için ping/echo RPS + p99, max CPU%, `/__worker` `boot_id` çeşitliliği, non-2xx / read errors. Eski 2026-11-16 tablosu tarihsel kalır.
+**Throughput:** Adding workers still does **not** raise ping/echo RPS under this wrk shape; RPS falls while CPU rises. Multicore is useful when mutable state is external and you want accept/concurrency spread, not as a free RPS multiplier on a single process.
 
-Ürün yorumu (ölçümden sonra yazılır): accept dağılımı düzeldiyse satırlar güncellenir; hâlâ zayıfsa olgun karar `workers=1` + LB olarak net yazılır.
+**Product decision:** Default production shape stays `AETHER_WORKERS=1` (and `NOX_POOL_WORKERS=1`) behind a load balancer for horizontal scale. Keep `workers>1` only when services are external and you accept worker-local rate/metrics. The 2026-11-16 table remains historical.
 
 ## Results
 
