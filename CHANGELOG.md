@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0 — 2026-11-29
+
+Nox floor **2.2.113** (published compiler; macOS arm64, Linux, and Windows archives exist). The suite was run with the installed `noxc 2.2.113`.
+
+- Floor moves from **2.1.186** to **2.2.113**. Nox 2.1.195 shares one listen socket across `serve_multicore*` workers on macOS and Windows, so accept is no longer stuck on a single SO_REUSEPORT listener there. Linux keeps one SO_REUSEPORT socket per worker
+- `AETHER_HOST` may be an IPv4 or IPv6 literal. It is passed to `nox.http.configure(bind_address=...)`. Empty and `0.0.0.0` still mean every interface. A hostname fails boot
+
 ## 0.16.0 — 2026-11-16
 
 Nox floor stays **2.1.186**.

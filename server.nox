@@ -151,17 +151,23 @@ def http_ip_family(cfg: Config) -> int:
         return 2
     return 1
 
-# Nox serve* takes a port and listens on every interface. AETHER_HOST cannot
-# narrow that. An empty value and 0.0.0.0 mean "all interfaces". Any other
-# value is refused so 127.0.0.1 does not look bound while the socket is open
-# on 0.0.0.0.
+# Empty and 0.0.0.0 mean every interface. Any other value must be an IPv4 or
+# IPv6 literal. Nox configure(bind_address=...) binds that one address.
 def require_listen_host(cfg: Config) -> None:
     if len(cfg.host) == 0 or cfg.host == "0.0.0.0":
         return
+    if len(aether.context.canonical_ip(cfg.host)) > 0:
+        return
     raise ServerError(
-        "AETHER_HOST cannot choose the listen address (Nox serve* binds every interface). Use 0.0.0.0 or leave AETHER_HOST empty (got " +
+        "AETHER_HOST must be empty, 0.0.0.0, or an IPv4/IPv6 literal (got " +
         cfg.host + ")"
     )
+
+# Passed to nox.http.configure. Empty keeps the Nox default (0.0.0.0).
+def listen_bind(cfg: Config) -> str:
+    if len(cfg.host) == 0 or cfg.host == "0.0.0.0":
+        return ""
+    return cfg.host
 
 # HTTP/3 is one UDP socket inside serve_tls / serve_fd_tls, not SO_REUSEPORT.
 # workers>1 would make every extra worker fail that bind. peer_addr is empty
@@ -224,13 +230,17 @@ def apply_http_server(cfg: Config) -> None:
     require_listen_host(cfg)
     require_trusted_proxies(cfg)
     require_rate_limit(cfg)
+    # configure only writes bind_address when it is non-empty. Clear first so a
+    # previous loopback bind cannot stick when the next boot wants 0.0.0.0.
+    nox.http.clear_bind_address()
     nox.http.configure(
         cfg.max_body_bytes,
         cfg.max_header_bytes,
         cfg.read_timeout_ms,
         cfg.max_connections,
         cfg.drain_timeout_ms,
-        http_ip_family(cfg)
+        http_ip_family(cfg),
+        listen_bind(cfg)
     )
     nox.http.set_http2(cfg.http2)
     require_http3(cfg)

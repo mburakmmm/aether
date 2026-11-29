@@ -94,20 +94,29 @@ aether.server.require_listen_host(host)
 host.host = ""
 aether.server.require_listen_host(host)
 host.host = "127.0.0.1"
+aether.server.require_listen_host(host)
+nox.test.assert_eq_str(aether.server.listen_bind(host), "127.0.0.1", "loopback bind")
+host.host = "::1"
+aether.server.require_listen_host(host)
+nox.test.assert_eq_str(aether.server.listen_bind(host), "::1", "ipv6 loopback bind")
+host.host = "0.0.0.0"
+nox.test.assert_eq_str(aether.server.listen_bind(host), "", "all-interfaces bind is empty")
+aether.application.boot_with_config(host, _boot_ok)
+host.host = "localhost"
 rejected_host: bool = False
 try:
     aether.server.require_listen_host(host)
 except ServerError as e6:
     rejected_host = nox.strings.contains(e6.message, "AETHER_HOST")
-nox.test.assert_true(rejected_host, "host other than 0.0.0.0 is refused")
-host.host = "0.0.0.0"
-aether.application.boot_with_config(host, _boot_ok)
-host.host = "127.0.0.1"
+nox.test.assert_true(rejected_host, "a hostname is refused")
+host.host = "localhost"
 rejected_boot: bool = False
 try:
     aether.application.boot_with_config(host, _boot_ok)
 except ServerError as e7:
     rejected_boot = nox.strings.contains(e7.message, "AETHER_HOST")
-nox.test.assert_true(rejected_boot, "boot refuses a specific host")
+nox.test.assert_true(rejected_boot, "boot refuses a hostname")
+host.host = "127.0.0.1"
+aether.application.boot_with_config(host, _boot_ok)
 
 print("net_test ok")

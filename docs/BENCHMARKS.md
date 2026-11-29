@@ -67,7 +67,7 @@ Bare Nox ping on the same settings: LLVM 227633 req/s (p99 629us), `--release` 1
 | 4 | 202767 | 515us | 296 | 190227 | 533us | 295 | 1 |
 | 8 | 198956 | 513us | 296 | 189052 | 544us | 393 | 2 |
 
-Adding workers did not raise throughput. The listen process used more CPU. Accept stayed on one worker at 1, 2, and 4, and two workers appeared at 8. The extra workers are running. They are not taking the wrk connections. `scripts/smoke_worker_bind.sh` still checks that more than one worker boots when requests are spread on purpose.
+Adding workers did not raise throughput. The listen process used more CPU. Accept stayed on one worker at 1, 2, and 4, and two workers appeared at 8. The extra workers are running. They are not taking the wrk connections. That run was on Nox **2.1.186**, before Nox **2.1.195** shared one listen socket across macOS/Windows `serve_multicore*` workers. Re-measure before treating these rows as the current floor. `scripts/smoke_worker_bind.sh` still checks that more than one worker boots when requests are spread on purpose.
 
 ## Results
 

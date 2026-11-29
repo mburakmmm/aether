@@ -1,6 +1,6 @@
 # Nox limitations
 
-Aether **0.16.0** requires **Nox ≥ 2.1.186**. The sections below the 0.11 note are the 2026-11-11 recheck on `noxc 2.1.52`. They were not re-run for this floor. `serve_multicore` still gives each worker its own module globals; Nox 2.1.120–2.1.140 did not change that factory model.
+Aether **0.17.0** requires **Nox ≥ 2.2.113**. The sections below the 0.11 note are the 2026-11-11 recheck on `noxc 2.1.52`. They were not re-run for this floor. `serve_multicore` still gives each worker its own module globals; Nox 2.1.120–2.1.140 did not change that factory model. On macOS and Windows, Nox 2.1.195 shares one listen socket across those workers so new connections are not stuck on a single SO_REUSEPORT acceptor. Linux still opens one SO_REUSEPORT socket per worker.
 
 ## 0.11.0 choices
 
@@ -36,7 +36,7 @@ def go() -> None:
 no type errors: configure6.nox
 ```
 
-Aether passes `http_ip_family(cfg)` from `apply_http_server`. `AETHER_IPV6=1` with `AETHER_WORKERS>1` then calls `serve_multicore*`, which opens one `SO_REUSEPORT` socket per worker. A single worker still uses `listen_v6` + `serve_fd`, because `serve_fd` does not read `ip_family`. `AETHER_IPV6` with `AETHER_WS` and one worker is rejected: single-worker `serve_ws` is still IPv4. `serve_multicore_ws` follows `ip_family`.
+Aether passes `http_ip_family(cfg)` and `listen_bind(cfg)` from `apply_http_server`. `AETHER_HOST` may be empty, `0.0.0.0`, or an IPv4/IPv6 literal passed as `configure(bind_address=...)`. A hostname fails boot. `AETHER_IPV6=1` with `AETHER_WORKERS>1` then calls `serve_multicore*`. On Linux that opens one `SO_REUSEPORT` socket per worker; on macOS and Windows the workers share one listen socket. A single worker still uses `listen_v6` + `serve_fd`, because `serve_fd` does not read `ip_family`. `AETHER_IPV6` with `AETHER_WS` and one worker is rejected: single-worker `serve_ws` is still IPv4. `serve_multicore_ws` follows `ip_family`. An IPv4 `AETHER_HOST` with `AETHER_IPV6=1` is a Nox family conflict at listen time.
 
 This session did not open a live `::` socket. Nox’s `scripts/http_ipv6_probe.py` is the runtime proof for the family values. Aether’s `tests/net_test.nox` checks the `0` / `1` / `2` mapping and the single-worker WebSocket rejection.
 

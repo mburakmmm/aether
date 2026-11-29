@@ -5,7 +5,7 @@
 **NestJS-inspired API / backend framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Pythonic modules, closure-based DI, guards / pipes / interceptors, typed DTOs, OpenAPI + Swagger UI, WebSocket gateways, and SQLite job queues.
 
-**Version:** 0.16.0 · **License:** MIT · **Requires Nox ≥ 2.1.186**  
+**Version:** 0.17.0 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
 Package name: `aether` · Repo: [github.com/mburakmmm/aether](https://github.com/mburakmmm/aether)
 
 > Independent of [Nyx](https://github.com/mburakmmm/nyx) (Rails-style full-stack). Use **Aether** for HTTP APIs; use **Nyx** for monolithic HTML apps.
@@ -24,7 +24,7 @@ Add to your app’s `nox.json`:
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.16.0"
+      "ref": "v0.17.0"
     }
   ]
 }
@@ -44,7 +44,7 @@ AETHER_ENV=development AETHER_WORKERS=1 NOX_POOL_WORKERS=1 noxc run main.nox
 ### CLI scaffold
 
 ```sh
-noxc install github.com/mburakmmm/aether@v0.16.0
+noxc install github.com/mburakmmm/aether@v0.17.0
 aether new myapi
 cd myapi && noxc fetch && chmod +x run.sh && ./run.sh
 ```
@@ -109,9 +109,13 @@ Dogfood example: `examples/hello_api` (`GET/POST/PUT/DELETE /api/users…`).
 
 ---
 
+## What’s new in 0.17.0
+
+Nox floor **2.2.113**. macOS and Windows `serve_multicore*` share one listen socket (Nox 2.1.195), so accept is no longer stuck on a single SO_REUSEPORT worker. `AETHER_HOST` may be an IPv4 or IPv6 literal; it is passed to `nox.http.configure(bind_address=...)`.
+
 ## What’s new in 0.16.0
 
-Nox floor stays **2.1.186**. With the limiter on, `AETHER_RATE_LIMIT_MAX`, `AETHER_RATE_LIMIT_WINDOW_MS`, and `AETHER_RATE_LIMIT_MAX_BUCKETS` must be greater than 0. A known client is an index lookup. The bucket list is scanned only when a new key needs a free slot. The bucket cap defaults to 10000. The release workflow fetches, typechecks, and requests the app from the installed `aether new`.
+Nox floor was **2.1.186**. With the limiter on, `AETHER_RATE_LIMIT_MAX`, `AETHER_RATE_LIMIT_WINDOW_MS`, and `AETHER_RATE_LIMIT_MAX_BUCKETS` must be greater than 0. A known client is an index lookup. The bucket list is scanned only when a new key needs a free slot. The bucket cap defaults to 10000. The release workflow fetches, typechecks, and requests the app from the installed `aether new`.
 
 ## What’s new in 0.15.0
 
@@ -298,7 +302,7 @@ m.get("/users/:id", self._show(svc))     # capture in closure
 | Env | Default (dev) | Notes |
 |-----|---------------|--------|
 | `AETHER_ENV` | `development` | `development` \| `test` \| `production` |
-| `AETHER_HOST` / `AETHER_PORT` | `0.0.0.0` / `3000` | Port is the listen port. `serve*` binds every interface. `AETHER_HOST` must be empty or `0.0.0.0`; any other value fails boot |
+| `AETHER_HOST` / `AETHER_PORT` | `0.0.0.0` / `3000` | Port is the listen port. Empty and `0.0.0.0` bind every interface. An IPv4 or IPv6 literal is passed to `nox.http.configure(bind_address=...)`. A hostname fails boot |
 | `AETHER_WORKERS` | `1` | Set `>1` for multicore. Also export `NOX_POOL_WORKERS` to the same value **before** launching (`./run.sh`) |
 | `NOX_POOL_WORKERS` | (unset) | Nox `--release` `$main` pool size. Read at process start — `set_var` in `main` is too late |
 | `AETHER_REQUEST_ID` | on | `0` skips `uuid4` + `X-Request-Id` |
@@ -349,7 +353,7 @@ Do **not** close over `Application` (`dispatch(app, req)`). The factory calls `b
 handle so Nox skips the peer-string retain. `dispatch_ensure` still boots an empty slot when the entry used a bare `handle`. See [docs/SCOPE.md](docs/SCOPE.md).
 
 Production: `AETHER_WORKERS=4 NOX_POOL_WORKERS=4 noxc build -o app && ./app`
-(Nox ≥ 2.1.186, macOS/arm64). `--release` aynı LLVM backend’inin optimize halidir. Dev: `./run.sh`. `AETHER_IPV6=1` with one worker uses `listen_v6`. With `AETHER_WORKERS>1` the same flag is `ip_family` on `serve_multicore*`. Pass `req.conn` from the full `handle`. `handle_bare` leaves `conn` at 0.
+(Nox ≥ 2.2.113, macOS/arm64). `--release` aynı LLVM backend’inin optimize halidir. Dev: `./run.sh`. `AETHER_IPV6=1` with one worker uses `listen_v6`. With `AETHER_WORKERS>1` the same flag is `ip_family` on `serve_multicore*`. Pass `req.conn` from the full `handle`. `handle_bare` leaves `conn` at 0.
 
 ## License
 
