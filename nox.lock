@@ -3,8 +3,8 @@
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.16.0",
-      "resolved": "c3528ac6d822e1911f1ac7420286ab26a6b597ea"
+      "ref": "v0.17.0",
+      "resolved": "7d909b03dd5873d516a86967cf67183c5604806d"
     }
   ]
 }
