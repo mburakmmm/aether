@@ -60,7 +60,7 @@ In-memory `RateStore` is **worker-local**. Effective process capacity ≈ `worke
 
 ## Ecosystem adapters
 
-Noxen, Pulse, Quartz, and a PostgreSQL reference application stay outside this package. Aether remains the HTTP framework. Those integrations are separate programs, not imports the core boots. The dogfood reference API is the sibling [`aether-demo`](../../aether-demo) project. Operations notes: [`OPERATIONS.md`](OPERATIONS.md).
+Noxen, Pulse, Quartz, and a PostgreSQL reference application stay outside this package. Aether remains the HTTP framework. Those integrations are separate programs, not imports the core boots. The dogfood reference API is the [`aether-demo`](https://github.com/mburakmmm/aether-demo) project. Operations notes: [`OPERATIONS.md`](OPERATIONS.md).
 
 ## Recommended production defaults
 

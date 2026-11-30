@@ -116,6 +116,19 @@ def path_exists(routes: list[RouteDef], path: str) -> bool:
         i = i + 1
     return False
 
+def is_lb_probe_route(route: RouteDef) -> bool:
+    # LB / scrape probes must not spend the built-in quota or fail global auth.
+    if route.tag != "system":
+        return False
+    if route.pattern == "/health":
+        return True
+    if route.pattern == "/metrics":
+        return True
+    return False
+
+def is_drain_route(route: RouteDef) -> bool:
+    return route.tag == "system" and route.pattern == "/__aether/shutdown"
+
 def execute(
     route: RouteDef,
     ctx: HttpContext,
@@ -126,12 +139,18 @@ def execute(
 ) -> HttpResponse:
     # The built-in limiter runs here, before a guard can return 401 or a
     # pipe can return 422. A user interceptor stays in the list below.
-    if len(early_limiters) > 0:
+    # /health and /metrics skip early limiters and global guards so an LB
+    # probe cannot become 429/401. /__aether/shutdown skips only the
+    # limiter (drain must work under load) but keeps global guards so a
+    # process-wide bearer still protects it. OpenAPI/docs stay normal.
+    skip_limiters: bool = is_lb_probe_route(route) or is_drain_route(route)
+    skip_global_guards: bool = is_lb_probe_route(route)
+    if len(early_limiters) > 0 and not skip_limiters:
         limited: BeforeResult = run_before(early_limiters, ctx)
         stopped: HttpResponse | None = limited.response
         if stopped != None:
             return run_after(early_limiters, ctx, stopped, limited.entered_count)
-    if len(global_guards) > 0:
+    if len(global_guards) > 0 and not skip_global_guards:
         run_guards(global_guards, ctx)
     if len(route.guards) > 0:
         run_guards(route.guards, ctx)

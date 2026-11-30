@@ -1,6 +1,6 @@
 # Operations contract (Aether)
 
-How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](SCOPE.md). Demo application: sibling [`aether-demo`](../../aether-demo).
+How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](SCOPE.md). Demo application: [`aether-demo`](https://github.com/mburakmmm/aether-demo).
 
 ## Bind and process shape
 
@@ -21,6 +21,16 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 3. While draining, `GET /health` and application traffic return **503** (LB removes the instance). Accept may still be open during the 503 window.
 4. `request_shutdown` / SIGTERM stop accept; in-flight work has `AETHER_DRAIN_TIMEOUT_MS` (default 10000).
 5. Process exits; supervisor runs process-once cleanup (migrate is **not** inside `build()`).
+
+### System-route policy
+
+| Route | Built-in rate limit | Global guards |
+|-------|---------------------|---------------|
+| `GET /health` | no | no |
+| `GET /metrics` | no | no |
+| `POST /__aether/shutdown` | no | **yes** |
+
+`/health` and `/metrics` must not become 429/401 under app-wide auth or `AETHER_RATE_LIMIT`. Enable `AETHER_SHUTDOWN_ROUTE` only on a trusted network; a process-wide guard (if installed) still applies to shutdown. OpenAPI `/docs` and `/openapi.json` stay normal application traffic.
 
 ## Proxy and client identity
 

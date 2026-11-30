@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.1 — 2026-11-30
+
+Nox floor stays **2.2.113**.
+
+- `rate_limit_interceptor` / `rate_limit_interceptor_capped` reject non-positive `max`, `window_ms`, and `max_buckets` (same rules as boot)
+- `GET /health` and `GET /metrics` skip the built-in early rate limiter and global guards so an LB probe cannot become 429/401
+- `POST /__aether/shutdown` skips only the early rate limiter; global guards still apply
+- `aether new` scaffold includes TLS `serve*` branches (same shape as `examples/hello_api`)
+- `docs/API_1.0.md` lists gateway, queue, cors, metrics, rate_limit, and container; system-route policy is documented in `docs/OPERATIONS.md`
+
 ## 0.17.0 — 2026-11-29
 
 Nox floor **2.2.113** (published compiler; macOS arm64, Linux, and Windows archives exist). The suite was run with the installed `noxc 2.2.113`.

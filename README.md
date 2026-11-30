@@ -5,7 +5,7 @@
 **NestJS-inspired API / backend framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Pythonic modules, closure-based DI, guards / pipes / interceptors, typed DTOs, OpenAPI + Swagger UI, WebSocket gateways, and SQLite job queues.
 
-**Version:** 0.17.0 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
+**Version:** 0.17.1 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
 Package name: `aether` · Repo: [github.com/mburakmmm/aether](https://github.com/mburakmmm/aether)
 
 > Independent of [Nyx](https://github.com/mburakmmm/nyx) (Rails-style full-stack). Use **Aether** for HTTP APIs; use **Nyx** for monolithic HTML apps.
@@ -24,7 +24,7 @@ Add to your app’s `nox.json`:
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.17.0"
+      "ref": "v0.17.1"
     }
   ]
 }
@@ -44,7 +44,7 @@ AETHER_ENV=development AETHER_WORKERS=1 NOX_POOL_WORKERS=1 noxc run main.nox
 ### CLI scaffold
 
 ```sh
-noxc install github.com/mburakmmm/aether@v0.17.0
+noxc install github.com/mburakmmm/aether@v0.17.1
 aether new myapi
 cd myapi && noxc fetch && chmod +x run.sh && ./run.sh
 ```
@@ -105,9 +105,13 @@ finally:
     aether.application.finalize_serve(cfg)
 ```
 
-Dogfood: in-tree `examples/hello_api` (`/api/users…`) and the sibling reference app [`aether-demo`](../aether-demo) (Postgres + JWT + OpenAPI + health/drain).
+Dogfood: in-tree `examples/hello_api` (`/api/users…`) and the sibling reference app [`aether-demo`](https://github.com/mburakmmm/aether-demo) (Postgres + JWT + OpenAPI + health/drain).
 
 ---
+
+## What’s new in 0.17.1
+
+System-route policy for `/health` and `/metrics`, public rate-limit arg checks, TLS scaffold branches, and a fuller `API_1.0.md` surface.
 
 ## What’s new in 0.17.0
 

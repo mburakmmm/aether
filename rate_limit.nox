@@ -106,7 +106,22 @@ class RateStore:
         self.index[key] = len(self.buckets)
         return True
 
+class RateLimitError(Exception):
+    def __init__(self: RateLimitError, message: str) -> None:
+        self.message = message
+
+def require_rate_limit_args(max_n: int, window_ms: int, max_buckets: int) -> None:
+    # Same rules as AETHER_RATE_LIMIT boot checks. A zero window would clear
+    # every bucket on each miss; a non-positive max is not a usable quota.
+    if max_n <= 0:
+        raise RateLimitError("rate limit max must be greater than 0")
+    if window_ms <= 0:
+        raise RateLimitError("rate limit window_ms must be greater than 0")
+    if max_buckets <= 0:
+        raise RateLimitError("rate limit max_buckets must be greater than 0")
+
 def _limiter(max_n: int, window_ms: int, max_buckets: int) -> InterceptorFns:
+    require_rate_limit_args(max_n, window_ms, max_buckets)
     store: RateStore = RateStore(max_buckets)
 
     def before(ctx: HttpContext) -> HttpResponse | None:

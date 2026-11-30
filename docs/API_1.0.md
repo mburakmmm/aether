@@ -22,12 +22,29 @@ Anything listed here is covered by the semver policy in [`SEMVER.md`](SEMVER.md)
 | `aether.logx` | Redacting structured log helpers |
 | `aether.lifecycle` | Drain flag, `is_stopping`, `begin_shutdown`, `request_shutdown` |
 | `aether.testing` | In-process HTTP helpers for tests |
+| `aether.container` | Provider **name** registry (`provide`) |
+| `aether.cors` | CORS preflight / origin helpers |
+| `aether.rate_limit` | `RateStore`, `rate_limit_interceptor`, `rate_limit_interceptor_capped` |
+| `aether.metrics` | In-process worker-scoped counters |
+| `aether.gateway` | WebSocket gateway + rooms |
+| `aether.queue` | SQLite job queue + reclaim / DLQ |
+
+Optional engine modules (`aether.engine_yyjson`, `aether.engine_brotli`, `aether.engine_zstd`, `aether.engine_lz4`) and `aether.base64` stay **stable when imported**, but are not required for a minimal HTTP API.
 
 ## Config env (stable names)
 
 `AETHER_PORT`, `AETHER_HOST`, `AETHER_WORKERS`, `AETHER_IPV6`, `AETHER_IPV6_ONLY`, `AETHER_OPENAPI`, `AETHER_LOG_REQUESTS`, `AETHER_REQUEST_ID`, `AETHER_LOG_LEVEL`, `AETHER_METRICS`, `AETHER_METRICS_ROUTES`, `AETHER_RATE_LIMIT*`, `AETHER_TRUST_X_FORWARDED_FOR`, `AETHER_TRUSTED_PROXIES`, `AETHER_REQUEST_HEADERS`, `AETHER_SHUTDOWN_ROUTE`, `AETHER_DRAIN_TIMEOUT_MS`, `AETHER_STOP_POLL_MS`, `AETHER_HTTP2`, `AETHER_HTTP3`, `AETHER_JSON`, TLS paths, body/header limits.
 
 Process env consumed by Nox (not Aether-owned, but documented): `NOX_POOL_WORKERS`.
+
+## System routes (stable behavior)
+
+| Route | Early rate limit | Global guards | Notes |
+|-------|------------------|---------------|-------|
+| `GET /health` | skipped | skipped | LB probe; still **503** while draining |
+| `GET /metrics` | skipped | skipped | Worker-local scrape |
+| `POST /__aether/shutdown` | skipped | **applied** | Opt-in (`AETHER_SHUTDOWN_ROUTE=1`); protect with network ACL and/or a global guard |
+| `/openapi.json`, `/docs` | applied | applied | Normal app traffic |
 
 ## Explicitly out of 1.0 core
 
@@ -37,7 +54,7 @@ Process env consumed by Nox (not Aether-owned, but documented): `NOX_POOL_WORKER
 - GraphQL or gRPC router
 - Decorator / `isinstance` Nest class model
 
-Reference proof: sibling **aether-demo**.
+Reference proof: sibling **[aether-demo](https://github.com/mburakmmm/aether-demo)**.
 
 ## 1.0 candidate checklist
 

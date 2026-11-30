@@ -397,4 +397,27 @@ f9: HttpResponse = aether.testing.request_peer(fuzz, "GET", "/who", "", real_onl
 nox.test.assert_eq_int(f9.status, 200, "x-real-ip allowed")
 nox.test.assert_true(nox.strings.contains(f9.body, "203.0.113.83"), "x-real-ip is canonical")
 
+# Public interceptor constructors reject non-positive args (same as boot).
+bad_max: bool = False
+try:
+    aether.rate_limit.rate_limit_interceptor(0, 60000)
+except aether.rate_limit.RateLimitError as e:
+    ignored_rl: str = e.message
+    bad_max = True
+nox.test.assert_true(bad_max, "zero max rejected on public interceptor")
+bad_win: bool = False
+try:
+    aether.rate_limit.rate_limit_interceptor(10, 0)
+except aether.rate_limit.RateLimitError as e2:
+    ignored_rl2: str = e2.message
+    bad_win = True
+nox.test.assert_true(bad_win, "zero window rejected on public interceptor")
+bad_cap: bool = False
+try:
+    aether.rate_limit.rate_limit_interceptor_capped(10, 60000, 0)
+except aether.rate_limit.RateLimitError as e3:
+    ignored_rl3: str = e3.message
+    bad_cap = True
+nox.test.assert_true(bad_cap, "zero max_buckets rejected on capped interceptor")
+
 print("rate_window_test ok")

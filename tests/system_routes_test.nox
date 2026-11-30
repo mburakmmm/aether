@@ -1,0 +1,96 @@
+# System routes: /health and /metrics skip early rate limit + global guards.
+# /__aether/shutdown skips only the early rate limit.
+
+import nox.test
+import nox.os
+import aether.application
+import aether.config
+import aether.lifecycle
+import aether.testing
+from aether.application import Application
+from aether.config import Config
+from aether.context import HttpContext
+from aether.errors import UnauthorizedError
+from aether.module import ModuleBuilder
+from aether.response import json_ok
+from nox.http import HttpResponse
+
+def ping(ctx: HttpContext) -> HttpResponse:
+    return json_ok("{\"pong\":true}")
+
+def deny_all(ctx: HttpContext) -> bool:
+    raise UnauthorizedError("missing or invalid credentials")
+
+def build(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.use_guard(deny_all)
+    m.get("/ping", ping)
+
+cfg: Config = aether.config.defaults("test")
+cfg.log_requests = False
+cfg.metrics = True
+cfg.rate_limit_enabled = True
+cfg.rate_limit_max = 1
+cfg.rate_limit_window_ms = 60000
+cfg.trust_x_forwarded_for = False
+app: Application = aether.application.boot_with_config(cfg, build)
+
+peer: str = "198.51.100.40"
+empty: dict[str, str] = {}
+
+# App route is blocked by the global guard before the limiter matters.
+blocked: HttpResponse = aether.testing.request_peer(app, "GET", "/ping", "", empty, peer)
+nox.test.assert_eq_int(blocked.status, 401, "global guard blocks /ping")
+
+# LB probe still succeeds with the same peer and a denying global guard.
+h1: HttpResponse = aether.testing.request_peer(app, "GET", "/health", "", empty, peer)
+nox.test.assert_eq_int(h1.status, 200, "health ignores global guard")
+h2: HttpResponse = aether.testing.request_peer(app, "GET", "/health", "", empty, peer)
+nox.test.assert_eq_int(h2.status, 200, "health ignores rate limit")
+h3: HttpResponse = aether.testing.request_peer(app, "GET", "/health", "", empty, peer)
+nox.test.assert_eq_int(h3.status, 200, "health stays 200 under max=1")
+
+m1: HttpResponse = aether.testing.request_peer(app, "GET", "/metrics", "", empty, peer)
+nox.test.assert_eq_int(m1.status, 200, "metrics ignores global guard and limiter")
+
+# Drain route: enable, then prove limiter is skipped while a global guard still applies.
+nox.os.set_var("AETHER_SHUTDOWN_ROUTE", "1")
+cfg_sd: Config = aether.config.defaults("test")
+cfg_sd.log_requests = False
+cfg_sd.metrics = False
+cfg_sd.rate_limit_enabled = True
+cfg_sd.rate_limit_max = 1
+cfg_sd.rate_limit_window_ms = 60000
+cfg_sd.port = 39111
+app_sd: Application = aether.application.boot_with_config(cfg_sd, build)
+# Global deny_all is on: shutdown must stay 401 (protected), not 429.
+sd1: HttpResponse = aether.testing.request_peer(app_sd, "POST", "/__aether/shutdown", "", empty, peer)
+nox.test.assert_eq_int(sd1.status, 401, "shutdown keeps global guards")
+nox.os.set_var("AETHER_SHUTDOWN_ROUTE", "0")
+aether.lifecycle.clear_shutdown(cfg_sd.port)
+
+# Without a global guard, shutdown must not be rate-limited away.
+def build_open(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.get("/ping", ping)
+
+nox.os.set_var("AETHER_SHUTDOWN_ROUTE", "1")
+cfg_open: Config = aether.config.defaults("test")
+cfg_open.log_requests = False
+cfg_open.metrics = False
+cfg_open.rate_limit_enabled = True
+cfg_open.rate_limit_max = 1
+cfg_open.rate_limit_window_ms = 60000
+cfg_open.port = 39112
+app_open: Application = aether.application.boot_with_config(cfg_open, build_open)
+# Spend the only quota on /ping.
+p1: HttpResponse = aether.testing.request_peer(app_open, "GET", "/ping", "", empty, peer)
+nox.test.assert_eq_int(p1.status, 200, "open ping first")
+p2: HttpResponse = aether.testing.request_peer(app_open, "GET", "/ping", "", empty, peer)
+nox.test.assert_eq_int(p2.status, 429, "open ping limited")
+sd_ok: HttpResponse = aether.testing.request_peer(app_open, "POST", "/__aether/shutdown", "", empty, peer)
+nox.test.assert_eq_int(sd_ok.status, 200, "shutdown skips early rate limit")
+nox.os.set_var("AETHER_SHUTDOWN_ROUTE", "0")
+aether.lifecycle.clear_shutdown(cfg_open.port)
+
+print("system_routes_test ok")
