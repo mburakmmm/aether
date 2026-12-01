@@ -17,41 +17,45 @@ def _trim(raw: str) -> str:
         j = j + 1
     return out
 
+# Windows checkouts may use CRLF; embeds are LF.
+def _lf(raw: str) -> str:
+    return nox.strings.replace(raw, "\r\n", "\n")
+
 ver: str = _trim(nox.fs.read_to_string("VERSION"))
 nox.test.assert_eq_str(PACKAGE_VERSION, ver, "embedded version matches VERSION")
 nox.test.assert_true(ver != "0.3.0", "version is not the old fallback")
 
 nox.test.assert_eq_str(
-    nox.base64.decode(MAIN_NOX),
-    nox.fs.read_to_string("templates/app/main.nox"),
+    _lf(nox.base64.decode(MAIN_NOX)),
+    _lf(nox.fs.read_to_string("templates/app/main.nox")),
     "main.nox embed"
 )
 nox.test.assert_eq_str(
-    nox.base64.decode(WORKER_NOX),
-    nox.fs.read_to_string("templates/app/worker.nox"),
+    _lf(nox.base64.decode(WORKER_NOX)),
+    _lf(nox.fs.read_to_string("templates/app/worker.nox")),
     "worker.nox embed"
 )
 nox.test.assert_eq_str(
-    nox.base64.decode(WS_NOX),
-    nox.fs.read_to_string("templates/app/ws.nox"),
+    _lf(nox.base64.decode(WS_NOX)),
+    _lf(nox.fs.read_to_string("templates/app/ws.nox")),
     "ws.nox embed"
 )
-manifest: str = nox.base64.decode(NOX_JSON)
+manifest: str = _lf(nox.base64.decode(NOX_JSON))
 nox.test.assert_eq_str(
     manifest,
-    nox.fs.read_to_string("templates/app/nox.json"),
+    _lf(nox.fs.read_to_string("templates/app/nox.json")),
     "nox.json embed"
 )
 nox.test.assert_true(nox.strings.contains(manifest, "\"ref\": \"v" + ver + "\""), "scaffold ref matches VERSION")
 nox.test.assert_true(nox.strings.contains(manifest, "v0.6.4") == False, "old scaffold ref is gone")
 nox.test.assert_eq_str(
-    nox.base64.decode(RUN_SH),
-    nox.fs.read_to_string("templates/app/run.sh"),
+    _lf(nox.base64.decode(RUN_SH)),
+    _lf(nox.fs.read_to_string("templates/app/run.sh")),
     "run.sh embed"
 )
 nox.test.assert_eq_str(
-    nox.base64.decode(RUN_RELEASE_SH),
-    nox.fs.read_to_string("templates/app/run-release.sh"),
+    _lf(nox.base64.decode(RUN_RELEASE_SH)),
+    _lf(nox.fs.read_to_string("templates/app/run-release.sh")),
     "run-release.sh embed"
 )
 

@@ -7,7 +7,8 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 | Knob | Role |
 |------|------|
 | `AETHER_HOST` | Empty / `0.0.0.0` = all interfaces. IPv4/IPv6 **literal** → `nox.http.configure(bind_address=...)`. Hostname fails boot. |
-| `AETHER_PORT` | Listen port (also names the drain directory `/tmp/aether-life-<port>/`). |
+| `AETHER_PORT` | Listen port (also names the drain directory under temp: `aether-life-<port>/`). |
+| `AETHER_LIFECYCLE_DIR` | Optional parent for drain files. Default: `TMPDIR` / `TEMP` / `TMP` / `/tmp`. |
 | `AETHER_WORKERS` | OS accept workers for `serve_multicore*`. Default **1**. |
 | `NOX_POOL_WORKERS` | Nox M:N pool size. Export equal to `AETHER_WORKERS` before exec. |
 | `AETHER_IPV6` / `AETHER_IPV6_ONLY` | Dual-stack / v6-only; see `NOX_LIMITATIONS.md`. |

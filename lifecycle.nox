@@ -4,8 +4,9 @@
 # invoked on siblings from another slot. Coordination uses a shared filesystem
 # tree keyed by listen port:
 #
-#   /tmp/aether-life-<port>/stopping          - drain mode
-#   /tmp/aether-life-<port>/workers/<boot_id> - live worker Application
+#   <tmpdir>/aether-life-<port>/stopping          - drain mode
+#   <tmpdir>/aether-life-<port>/workers/<boot_id> - live worker Application
+#   tmpdir = AETHER_LIFECYCLE_DIR or TMPDIR/TEMP/TMP or /tmp
 #
 # Flow:
 #   1) begin_shutdown(port) sets the stopping flag
@@ -23,6 +24,8 @@
 import nox.fs
 import nox.http
 import nox.os
+import nox.path
+import nox.tempfile
 import nox.time
 from nox.os import OsError
 from nox.fs import FsError
@@ -83,19 +86,22 @@ def _read_stopping(port: int) -> bool:
     return hit
 
 def root_dir(port: int) -> str:
+    # Prefer AETHER_LIFECYCLE_DIR. Otherwise TMPDIR/TEMP/TMP (Windows-safe),
+    # then /tmp. Always join with nox.path so separators match the host.
+    base: str = ""
     try:
-        base: str = nox.os.getenv("AETHER_LIFECYCLE_DIR")
-        if len(base) > 0:
-            return base + "/" + str(port)
-        return "/tmp/aether-life-" + str(port)
+        base = nox.os.getenv("AETHER_LIFECYCLE_DIR")
     except OsError:
-        return "/tmp/aether-life-" + str(port)
+        base = ""
+    if len(base) == 0:
+        base = nox.tempfile.gettempdir()
+    return nox.path.join(base, "aether-life-" + str(port))
 
 def _workers_dir(port: int) -> str:
-    return root_dir(port) + "/workers"
+    return nox.path.join(root_dir(port), "workers")
 
 def _stopping_path(port: int) -> str:
-    return root_dir(port) + "/stopping"
+    return nox.path.join(root_dir(port), "stopping")
 
 def _ignore_fs(err: FsError) -> None:
     msg: str = err.message
@@ -159,12 +165,12 @@ def register_worker(port: int, boot_id: str) -> None:
     if len(boot_id) == 0:
         return
     _ensure_tree(port)
-    nox.fs.write_string(_workers_dir(port) + "/" + boot_id, "1\n")
+    nox.fs.write_string(nox.path.join(_workers_dir(port), boot_id), "1\n")
 
 def unregister_worker(port: int, boot_id: str) -> None:
     if len(boot_id) == 0:
         return
-    path: str = _workers_dir(port) + "/" + boot_id
+    path: str = nox.path.join(_workers_dir(port), boot_id)
     if nox.fs.exists(path):
         try:
             nox.fs.remove_file(path)
