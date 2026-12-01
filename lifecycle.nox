@@ -4,9 +4,11 @@
 # invoked on siblings from another slot. Coordination uses a shared filesystem
 # tree keyed by listen port:
 #
-#   <tmpdir>/aether-life-<port>/stopping          - drain mode
-#   <tmpdir>/aether-life-<port>/workers/<boot_id> - live worker Application
-#   tmpdir = AETHER_LIFECYCLE_DIR or TMPDIR/TEMP/TMP or /tmp
+#   <root>/stopping          - drain mode
+#   <root>/workers/<boot_id> - live worker Application
+#   root = AETHER_LIFECYCLE_DIR/<port> when set,
+#          else <tmpdir>/aether-life-<port>
+#   tmpdir = TMPDIR / TEMP / TMP / platform temp (via gettempdir)
 #
 # Flow:
 #   1) begin_shutdown(port) sets the stopping flag
@@ -86,16 +88,16 @@ def _read_stopping(port: int) -> bool:
     return hit
 
 def root_dir(port: int) -> str:
-    # Prefer AETHER_LIFECYCLE_DIR. Otherwise TMPDIR/TEMP/TMP (Windows-safe),
-    # then /tmp. Always join with nox.path so separators match the host.
+    # AETHER_LIFECYCLE_DIR/<port> when set (smoke/ops override).
+    # Otherwise <tmpdir>/aether-life-<port>. Always nox.path.join.
     base: str = ""
     try:
         base = nox.os.getenv("AETHER_LIFECYCLE_DIR")
     except OsError:
         base = ""
-    if len(base) == 0:
-        base = nox.tempfile.gettempdir()
-    return nox.path.join(base, "aether-life-" + str(port))
+    if len(base) > 0:
+        return nox.path.join(base, str(port))
+    return nox.path.join(nox.tempfile.gettempdir(), "aether-life-" + str(port))
 
 def _workers_dir(port: int) -> str:
     return nox.path.join(root_dir(port), "workers")

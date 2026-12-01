@@ -10,7 +10,9 @@ import nox.http
 import nox.uuid
 import nox.os
 import nox.fs
+import nox.path
 from nox.os import OsError
+from nox.fs import FsError
 from nox.http import HttpRequest, HttpResponse
 import aether.application
 import aether.server
@@ -31,6 +33,29 @@ class BootBox:
 
 _BOOT: BootBox = BootBox()
 
+def _markers_dir() -> str:
+    try:
+        raw: str = nox.os.getenv("AETHER_BOOT_MARKERS")
+        if len(raw) > 0:
+            return raw
+    except OsError:
+        pass
+    return "/tmp/aether-boot-markers"
+
+def _write_boot_marker(bid: str, builds: int) -> None:
+    root: str = _markers_dir()
+    if not nox.fs.exists(root):
+        try:
+            nox.fs.create_dir(root)
+        except FsError:
+            return
+    marker: str = nox.path.join(root, bid + ".boot")
+    try:
+        nox.fs.write_string(marker, "builds=" + str(builds) + "\n")
+        nox.fs.append_string(nox.path.join(root, "builds.log"), bid + "\n")
+    except FsError:
+        return
+
 def ping_handler(ctx: HttpContext) -> HttpResponse:
     return json_ok("{\"pong\":true}")
 
@@ -49,9 +74,7 @@ def build(app: Application) -> None:
     ids.append(bid)
     _BOOT.ids = ids
     _BOOT.builds = _BOOT.builds + 1
-    marker: str = "/tmp/aether-boot-markers/" + bid + ".boot"
-    nox.fs.write_string(marker, "builds=" + str(_BOOT.builds) + "\n")
-    nox.fs.append_string("/tmp/aether-boot-markers/builds.log", bid + "\n")
+    _write_boot_marker(bid, _BOOT.builds)
     m: ModuleBuilder = app.module()
     m.get("/ping", ping_handler)
     m.get("/__worker", worker_handler)
