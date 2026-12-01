@@ -209,11 +209,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Nox
-        shell: bash
+      - name: Install MinGW (linker for noxc)
+        shell: pwsh
         run: |
-          curl -fsSL https://raw.githubusercontent.com/mburakmmm/nox-lang/main/install.sh | NOX_VERSION=v2.2.113 bash
-          echo "$HOME/.nox-lang/bin" >> "$GITHUB_PATH"
+          choco install mingw -y --no-progress
+          echo "C:\ProgramData\mingw64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install Nox
+        shell: pwsh
+        run: |
+          $env:NOX_VERSION = "v2.2.113"
+          irm https://raw.githubusercontent.com/mburakmmm/nox-lang/main/install.ps1 | iex
+          "$env:USERPROFILE\.nox-lang\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Point package at checkout
         shell: bash
