@@ -39,12 +39,14 @@ Process env consumed by Nox (not Aether-owned, but documented): `NOX_POOL_WORKER
 
 ## System routes (stable behavior)
 
-| Route | Early rate limit | Global guards | Notes |
-|-------|------------------|---------------|-------|
-| `GET /health` | skipped | skipped | LB probe; still **503** while draining |
-| `GET /metrics` | skipped | skipped | Worker-local scrape |
-| `POST /__aether/shutdown` | skipped | **applied** | Opt-in (`AETHER_SHUTDOWN_ROUTE=1`); protect with network ACL and/or a global guard |
-| `/openapi.json`, `/docs` | applied | applied | Normal app traffic |
+| Route | Early rate limit | Global guards | Global pipes / interceptors | Notes |
+|-------|------------------|---------------|-----------------------------|-------|
+| `GET /health` | skipped | skipped | skipped | LB probe; still **503** while draining |
+| `GET /metrics` | skipped | **applied** | **applied** | Mounted only when `AETHER_METRICS` is on |
+| `POST /__aether/shutdown` | skipped | **applied** | **applied** | Opt-in (`AETHER_SHUTDOWN_ROUTE=1`); network ACL and/or global guard |
+| `/openapi.json`, `/docs` | applied | applied | applied | Normal app traffic |
+
+TLS: both cert/key empty = HTTP; both set = TLS; exactly one set = boot error.
 
 ## Explicitly out of 1.0 core
 

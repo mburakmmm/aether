@@ -65,6 +65,18 @@ def has_tls(cfg: Config) -> bool:
         return False
     return True
 
+# Both empty → plain HTTP. Both set → TLS. Exactly one set → misconfiguration.
+def require_tls_config(cfg: Config) -> None:
+    cert: bool = len(cfg.tls_cert_path) > 0
+    key: bool = len(cfg.tls_key_path) > 0
+    if cert and key:
+        return
+    if not cert and not key:
+        return
+    if cert:
+        raise ServerError("AETHER_TLS_KEY is required when AETHER_TLS_CERT is set")
+    raise ServerError("AETHER_TLS_CERT is required when AETHER_TLS_KEY is set")
+
 def require_tls_files(cfg: Config) -> None:
     if not nox.fs.exists(cfg.tls_cert_path):
         raise ServerError("TLS cert missing: " + cfg.tls_cert_path)
@@ -230,6 +242,7 @@ def apply_http_server(cfg: Config) -> None:
     require_listen_host(cfg)
     require_trusted_proxies(cfg)
     require_rate_limit(cfg)
+    require_tls_config(cfg)
     # configure only writes bind_address when it is non-empty. Clear first so a
     # previous loopback bind cannot stick when the next boot wants 0.0.0.0.
     nox.http.clear_bind_address()

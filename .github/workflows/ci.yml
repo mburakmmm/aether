@@ -75,6 +75,11 @@ jobs:
           chmod +x scripts/smoke_http.sh
           ./scripts/smoke_http.sh
 
+      - name: HTTPS smoke (self-signed)
+        run: |
+          chmod +x scripts/smoke_https.sh
+          ./scripts/smoke_https.sh
+
       - name: HTTP smoke (multicore workers=2)
         run: |
           chmod +x scripts/smoke_http_multicore.sh
@@ -180,6 +185,11 @@ jobs:
           chmod +x scripts/smoke_http_release.sh
           ./scripts/smoke_http_release.sh
 
+      - name: HTTPS smoke (self-signed)
+        run: |
+          chmod +x scripts/smoke_https.sh
+          AETHER_PORT=34751 ./scripts/smoke_https.sh
+
       - name: Worker AppBind probe (--release)
         run: |
           chmod +x scripts/smoke_worker_bind.sh
@@ -193,6 +203,77 @@ jobs:
           chmod +x scripts/smoke_shutdown.sh
           AETHER_PORT=34682 AETHER_WORKERS=4 AETHER_PROBE_MODE=release \
             ./scripts/smoke_shutdown.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nox
+        shell: bash
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/mburakmmm/nox-lang/main/install.sh | NOX_VERSION=v2.2.113 bash
+          echo "$HOME/.nox-lang/bin" >> "$GITHUB_PATH"
+
+      - name: Point package at checkout
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          ws = os.environ["GITHUB_WORKSPACE"].replace("\\", "/")
+          sha = os.environ["GITHUB_SHA"]
+          data = {
+            "name": "aether",
+            "entry": "examples/hello_api/main.nox",
+            "bin": {"name": "aether", "path": "cli.nox"},
+            "requires": [{
+              "alias": "aether",
+              "repo": ws,
+              "ref": "master",
+            }],
+          }
+          with open("nox.json", "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+          lock = {
+            "packages": [{
+              "alias": "aether",
+              "repo": ws,
+              "ref": "master",
+              "resolved": sha,
+            }]
+          }
+          with open("nox.lock", "w", encoding="utf-8") as f:
+            json.dump(lock, f, indent=2)
+            f.write("\n")
+          PY
+
+      - name: Fetch and unit tests
+        shell: bash
+        run: |
+          noxc --version
+          noxc fetch
+          fail=0
+          for t in tests/net_test.nox tests/system_routes_test.nox tests/rate_window_test.nox tests/application_test.nox tests/cli_embed_test.nox; do
+            echo "==> $t"
+            if ! noxc test "$t"; then
+              echo "FAILED: $t"
+              fail=1
+            fi
+          done
+          exit "$fail"
+
+      - name: HTTP smoke
+        shell: bash
+        run: |
+          chmod +x scripts/smoke_http.sh
+          ./scripts/smoke_http.sh
+
+      - name: Scaffold smoke
+        shell: bash
+        run: |
+          chmod +x scripts/smoke_scaffold.sh
+          ./scripts/smoke_scaffold.sh
 
   http3:
     runs-on: macos-latest

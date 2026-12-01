@@ -5,7 +5,7 @@
 **NestJS-inspired API / backend framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Pythonic modules, closure-based DI, guards / pipes / interceptors, typed DTOs, OpenAPI + Swagger UI, WebSocket gateways, and SQLite job queues.
 
-**Version:** 0.17.1 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
+**Version:** 0.17.2 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
 Package name: `aether` · Repo: [github.com/mburakmmm/aether](https://github.com/mburakmmm/aether)
 
 > Independent of [Nyx](https://github.com/mburakmmm/nyx) (Rails-style full-stack). Use **Aether** for HTTP APIs; use **Nyx** for monolithic HTML apps.
@@ -24,7 +24,7 @@ Add to your app’s `nox.json`:
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.17.1"
+      "ref": "v0.17.2"
     }
   ]
 }
@@ -44,7 +44,7 @@ AETHER_ENV=development AETHER_WORKERS=1 NOX_POOL_WORKERS=1 noxc run main.nox
 ### CLI scaffold
 
 ```sh
-noxc install github.com/mburakmmm/aether@v0.17.1
+noxc install github.com/mburakmmm/aether@v0.17.2
 aether new myapi
 cd myapi && noxc fetch && chmod +x run.sh && ./run.sh
 ```
@@ -108,6 +108,10 @@ finally:
 Dogfood: in-tree `examples/hello_api` (`/api/users…`) and the sibling reference app [`aether-demo`](https://github.com/mburakmmm/aether-demo) (Postgres + JWT + OpenAPI + health/drain).
 
 ---
+
+## What’s new in 0.17.2
+
+Partial TLS boot failure, stricter `/metrics` auth policy, healthier LB probe contract, RateStore full-store short-circuit, HTTPS smoke, and Windows CI.
 
 ## What’s new in 0.17.1
 
@@ -317,7 +321,7 @@ m.get("/users/:id", self._show(svc))     # capture in closure
 | `AETHER_RATE_LIMIT_WINDOW_MS` | `60000` | Window length. Must be greater than 0 when the limiter is on |
 | `AETHER_RATE_LIMIT_MAX_BUCKETS` | `10000` | Distinct client keys kept per worker. A new key is refused while every slot holds a live window. Must be greater than 0 when the limiter is on |
 | `AETHER_CORS_ORIGINS` | `*` (dev/test); **empty in production** | Opt-in CORS: `*` or comma-separated allowlist |
-| `AETHER_METRICS` | on | `0` skips status counters in `/metrics` (fair bench / hot path) |
+| `AETHER_METRICS` | on (off recommended in public prod) | `0` unmounts `GET /metrics`. When on, scrapes skip the built-in rate limiter but still see global guards |
 | `AETHER_METRICS_ROUTES` | on (dev/test); **off in production** | Per-route hit counters in `/metrics` |
 | `AETHER_TRUST_X_FORWARDED_FOR` | `false` | Read `X-Forwarded-For` only from peers in `AETHER_TRUSTED_PROXIES`. The client is the canonical rightmost hop that is a valid IP and is not itself listed. An empty list fails boot. Trust with `AETHER_REQUEST_HEADERS=0` fails boot |
 | `AETHER_TRUSTED_PROXIES` | empty | Comma-separated addresses or CIDRs. A bad entry fails boot |

@@ -40,6 +40,12 @@ nox.test.assert_true(not room.allow("b", 1, 20), "room refuses b")
 nox.time.sleep_ms(40)
 nox.test.assert_true(room.allow("b", 1, 20), "expired a frees the slot")
 
+# Full store refuses a new key without waiting when the oldest window is live.
+full_fast: RateStore = RateStore(1)
+nox.test.assert_true(full_fast.allow("a", 1, 60000), "full_fast holds a")
+nox.test.assert_true(not full_fast.allow("b", 1, 60000), "full_fast refuses b while a is live")
+nox.test.assert_true(not full_fast.allow("c", 1, 60000), "full_fast still refuses before expiry")
+
 def ping(ctx: HttpContext) -> HttpResponse:
     return json_ok("{\"pong\":true}")
 

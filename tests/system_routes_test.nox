@@ -1,4 +1,5 @@
-# System routes: /health and /metrics skip early rate limit + global guards.
+# System routes: /health skips limiter + global guards/pipes/interceptors.
+# /metrics skips only the early limiter; global guards still apply.
 # /__aether/shutdown skips only the early rate limit.
 
 import nox.test
@@ -10,7 +11,7 @@ import aether.testing
 from aether.application import Application
 from aether.config import Config
 from aether.context import HttpContext
-from aether.errors import UnauthorizedError
+from aether.errors import UnauthorizedError, ValidationError
 from aether.module import ModuleBuilder
 from aether.response import json_ok
 from nox.http import HttpResponse
@@ -21,9 +22,15 @@ def ping(ctx: HttpContext) -> HttpResponse:
 def deny_all(ctx: HttpContext) -> bool:
     raise UnauthorizedError("missing or invalid credentials")
 
+def reject_pipe(ctx: HttpContext) -> None:
+    details: list[str] = []
+    details.append("blocked")
+    raise ValidationError("global pipe blocked", details)
+
 def build(app: Application) -> None:
     m: ModuleBuilder = app.module()
     m.use_guard(deny_all)
+    m.use_pipe(reject_pipe)
     m.get("/ping", ping)
 
 cfg: Config = aether.config.defaults("test")
@@ -42,16 +49,44 @@ empty: dict[str, str] = {}
 blocked: HttpResponse = aether.testing.request_peer(app, "GET", "/ping", "", empty, peer)
 nox.test.assert_eq_int(blocked.status, 401, "global guard blocks /ping")
 
-# LB probe still succeeds with the same peer and a denying global guard.
+# LB probe still succeeds with the same peer, denying guard, and rejecting pipe.
 h1: HttpResponse = aether.testing.request_peer(app, "GET", "/health", "", empty, peer)
 nox.test.assert_eq_int(h1.status, 200, "health ignores global guard")
 h2: HttpResponse = aether.testing.request_peer(app, "GET", "/health", "", empty, peer)
 nox.test.assert_eq_int(h2.status, 200, "health ignores rate limit")
 h3: HttpResponse = aether.testing.request_peer(app, "GET", "/health", "", empty, peer)
-nox.test.assert_eq_int(h3.status, 200, "health stays 200 under max=1")
+nox.test.assert_eq_int(h3.status, 200, "health ignores global pipe")
 
+# Metrics stays behind global auth; limiter is still skipped when auth passes.
 m1: HttpResponse = aether.testing.request_peer(app, "GET", "/metrics", "", empty, peer)
-nox.test.assert_eq_int(m1.status, 200, "metrics ignores global guard and limiter")
+nox.test.assert_eq_int(m1.status, 401, "metrics keeps global guards")
+
+def build_metrics_open(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.get("/ping", ping)
+
+cfg_m: Config = aether.config.defaults("test")
+cfg_m.log_requests = False
+cfg_m.metrics = True
+cfg_m.rate_limit_enabled = True
+cfg_m.rate_limit_max = 1
+cfg_m.rate_limit_window_ms = 60000
+cfg_m.port = 39110
+app_m: Application = aether.application.boot_with_config(cfg_m, build_metrics_open)
+p_m1: HttpResponse = aether.testing.request_peer(app_m, "GET", "/ping", "", empty, peer)
+nox.test.assert_eq_int(p_m1.status, 200, "metrics-open ping first")
+p_m2: HttpResponse = aether.testing.request_peer(app_m, "GET", "/ping", "", empty, peer)
+nox.test.assert_eq_int(p_m2.status, 429, "metrics-open ping limited")
+m_ok: HttpResponse = aether.testing.request_peer(app_m, "GET", "/metrics", "", empty, peer)
+nox.test.assert_eq_int(m_ok.status, 200, "metrics skips early rate limit")
+
+cfg_off: Config = aether.config.defaults("test")
+cfg_off.log_requests = False
+cfg_off.metrics = False
+cfg_off.port = 39109
+app_off: Application = aether.application.boot_with_config(cfg_off, build_metrics_open)
+m_gone: HttpResponse = aether.testing.request_peer(app_off, "GET", "/metrics", "", empty, peer)
+nox.test.assert_eq_int(m_gone.status, 404, "metrics unmounted when AETHER_METRICS off")
 
 # Drain route: enable, then prove limiter is skipped while a global guard still applies.
 nox.os.set_var("AETHER_SHUTDOWN_ROUTE", "1")

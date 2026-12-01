@@ -41,19 +41,28 @@ class RateStore:
     # A missing key raises. The stored value is position+1 so 0 stays unused.
     index: dict[str, int]
     max_buckets: int
+    # Oldest window_start among live buckets. 0 when empty. Lets a full store
+    # refuse a new key without scanning when nothing can have expired yet.
+    oldest_window_start_ms: int
 
     def __init__(self: RateStore, max_buckets: int) -> None:
         self.buckets = []
         self.index = {}
         self.max_buckets = max_buckets
+        self.oldest_window_start_ms = 0
 
     def _reindex(self: RateStore) -> None:
         fresh: dict[str, int] = {}
+        oldest: int = 0
         i: int = 0
         while i < len(self.buckets):
             fresh[self.buckets[i].key] = i + 1
+            start: int = self.buckets[i].window_start_ms
+            if oldest == 0 or start < oldest:
+                oldest = start
             i = i + 1
         self.index = fresh
+        self.oldest_window_start_ms = oldest
 
     def _find(self: RateStore, key: str) -> int:
         # A missing key raises. The hit path stays a dict lookup.
@@ -88,8 +97,11 @@ class RateStore:
         if pos >= 0:
             b: RateBucket = self.buckets[pos]
             if now - b.window_start_ms >= window_ms:
+                was_oldest: bool = b.window_start_ms == self.oldest_window_start_ms
                 b.count = 1
                 b.window_start_ms = now
+                if was_oldest:
+                    self._reindex()
                 return True
             if b.count >= max_n:
                 return False
@@ -97,6 +109,9 @@ class RateStore:
             return True
         # Sweep only to free a slot. A live counter is not dropped.
         if self.max_buckets > 0 and len(self.buckets) >= self.max_buckets:
+            # Nothing can expire yet → refuse without O(n) scan.
+            if self.oldest_window_start_ms > 0 and now - self.oldest_window_start_ms < window_ms:
+                return False
             self._evict_expired(now, window_ms)
             if len(self.buckets) >= self.max_buckets:
                 return False
@@ -104,6 +119,8 @@ class RateStore:
         buckets.append(RateBucket(key, 1, now))
         self.buckets = buckets
         self.index[key] = len(self.buckets)
+        if self.oldest_window_start_ms == 0 or now < self.oldest_window_start_ms:
+            self.oldest_window_start_ms = now
         return True
 
 class RateLimitError(Exception):

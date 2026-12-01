@@ -24,13 +24,23 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 
 ### System-route policy
 
-| Route | Built-in rate limit | Global guards |
-|-------|---------------------|---------------|
-| `GET /health` | no | no |
-| `GET /metrics` | no | no |
-| `POST /__aether/shutdown` | no | **yes** |
+| Route | Built-in rate limit | Global guards | Global pipes / interceptors |
+|-------|---------------------|---------------|-----------------------------|
+| `GET /health` | no | no | no |
+| `GET /metrics` | no | **yes** | **yes** |
+| `POST /__aether/shutdown` | no | **yes** | **yes** |
 
-`/health` and `/metrics` must not become 429/401 under app-wide auth or `AETHER_RATE_LIMIT`. Enable `AETHER_SHUTDOWN_ROUTE` only on a trusted network; a process-wide guard (if installed) still applies to shutdown. OpenAPI `/docs` and `/openapi.json` stay normal application traffic.
+`/health` is an LB probe: it must not become 401/422/429 from app-wide hooks. It still returns **503** while draining.
+
+`/metrics` is mounted only when `AETHER_METRICS=1` (default on in dev/test). It skips the built-in limiter so scrapes do not spend quota, but **global guards still apply**. Production defaults: set `AETHER_METRICS=0` unless the scrape network is trusted, or put a process-wide bearer/API-key guard in front. Prefer an internal scrape path over a public `/metrics`.
+
+Enable `AETHER_SHUTDOWN_ROUTE` only on a trusted network; a process-wide guard (if installed) still applies to shutdown. OpenAPI `/docs` and `/openapi.json` stay normal application traffic.
+
+### TLS
+
+- Both `AETHER_TLS_CERT` and `AETHER_TLS_KEY` empty → plain HTTP.
+- Both set → TLS (`require_tls_files` checks the paths exist at serve time).
+- Exactly one set → **boot failure** (no silent HTTP fallback).
 
 ## Proxy and client identity
 

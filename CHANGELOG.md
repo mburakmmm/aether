@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.2 — 2026-12-01
+
+Nox floor stays **2.2.113**.
+
+- Partial TLS config (`AETHER_TLS_CERT` xor `AETHER_TLS_KEY`) fails boot; no silent HTTP fallback
+- `GET /metrics` keeps global guards/pipes; skips only the built-in rate limiter; unmounted when `AETHER_METRICS=0`
+- `GET /health` also skips global pipes and interceptors (LB probe contract)
+- `RateStore` tracks the oldest window so a full store can refuse a new key without scanning when nothing has expired
+- HTTPS smoke (`scripts/smoke_https.sh`) and a Windows CI job (unit subset + HTTP/scaffold)
+- Docs: system-route and TLS policy in `OPERATIONS.md` / `API_1.0.md`
+
 ## 0.17.1 — 2026-11-30
 
 Nox floor stays **2.2.113**.

@@ -111,7 +111,9 @@ def _mount_framework_routes(app: Application) -> None:
 
     table: RouteTable = app.route_table
     table.routes.append(RouteDef("GET", "/health", health, "Health check", "system", False, empty, False, empty, 200))
-    table.routes.append(RouteDef("GET", "/metrics", metrics_handler, "Metrics", "system", False, empty, False, empty, 200))
+    # Mount only when metrics are on so AETHER_METRICS=0 removes the scrape surface.
+    if app.config.metrics:
+        table.routes.append(RouteDef("GET", "/metrics", metrics_handler, "Metrics", "system", False, empty, False, empty, 200))
     if aether.lifecycle.shutdown_route_enabled():
         table.routes.append(
             RouteDef(
@@ -318,6 +320,7 @@ def boot_with_config(cfg: Config, build: (Application) -> None) -> Application:
     aether.server.require_listen_host(cfg)
     aether.server.require_trusted_proxies(cfg)
     aether.server.require_rate_limit(cfg)
+    aether.server.require_tls_config(cfg)
     aether.engines.prepare(cfg)
     container: Container = Container()
     table: RouteTable = RouteTable()

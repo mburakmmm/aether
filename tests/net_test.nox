@@ -119,4 +119,27 @@ nox.test.assert_true(rejected_boot, "boot refuses a hostname")
 host.host = "127.0.0.1"
 aether.application.boot_with_config(host, _boot_ok)
 
+# Partial TLS config must fail boot (no silent HTTP fallback).
+tls_partial: Config = aether.config.defaults("test")
+tls_partial.tls_cert_path = "cert.pem"
+tls_partial.tls_key_path = ""
+rejected_tls: bool = False
+try:
+    aether.server.require_tls_config(tls_partial)
+except ServerError as e_tls:
+    rejected_tls = nox.strings.contains(e_tls.message, "AETHER_TLS_KEY")
+nox.test.assert_true(rejected_tls, "cert without key is refused")
+tls_partial2: Config = aether.config.defaults("test")
+tls_partial2.tls_cert_path = ""
+tls_partial2.tls_key_path = "key.pem"
+rejected_tls2: bool = False
+try:
+    aether.server.require_tls_config(tls_partial2)
+except ServerError as e_tls2:
+    rejected_tls2 = nox.strings.contains(e_tls2.message, "AETHER_TLS_CERT")
+nox.test.assert_true(rejected_tls2, "key without cert is refused")
+tls_none: Config = aether.config.defaults("test")
+aether.server.require_tls_config(tls_none)
+nox.test.assert_true(not aether.server.has_tls(tls_none), "empty TLS stays plain HTTP")
+
 print("net_test ok")
