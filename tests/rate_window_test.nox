@@ -46,6 +46,25 @@ nox.test.assert_true(full_fast.allow("a", 1, 60000), "full_fast holds a")
 nox.test.assert_true(not full_fast.allow("b", 1, 60000), "full_fast refuses b while a is live")
 nox.test.assert_true(not full_fast.allow("c", 1, 60000), "full_fast still refuses before expiry")
 
+# Renewing the oldest window must keep the dict index. A second live key
+# stays a lookup, not a new bucket that a full store would refuse.
+renew: RateStore = RateStore(2)
+nox.test.assert_true(renew.allow("old", 5, 60000), "renew holds old")
+nox.test.assert_true(renew.allow("keep", 5, 60000), "renew holds keep")
+renew.buckets[0].window_start_ms = 1
+renew.oldest_window_start_ms = 1
+nox.test.assert_true(renew.allow("old", 5, 10), "oldest window resets in place")
+nox.test.assert_true(renew.allow("keep", 5, 60000), "sibling key stays indexed")
+nox.test.assert_eq_int(len(renew.buckets), 2, "refresh does not allocate a third bucket")
+
+bad_store: bool = False
+try:
+    RateStore(0)
+except aether.rate_limit.RateLimitError as e4:
+    ignored_store: str = e4.message
+    bad_store = True
+nox.test.assert_true(bad_store, "RateStore rejects a non-positive cap")
+
 def ping(ctx: HttpContext) -> HttpResponse:
     return json_ok("{\"pong\":true}")
 

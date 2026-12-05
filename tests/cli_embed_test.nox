@@ -2,7 +2,7 @@ import nox.test
 import nox.fs
 import nox.base64
 import nox.strings
-from aether.cli_embed import PACKAGE_VERSION, MAIN_NOX, WORKER_NOX, WS_NOX, NOX_JSON, RUN_SH, RUN_RELEASE_SH
+from aether.cli_embed import PACKAGE_VERSION, MAIN_NOX, APP_NOX, RUNTIME_NOX, WORKER_NOX, WS_NOX, NOX_JSON, RUN_SH, RUN_RELEASE_SH
 
 def _trim(raw: str) -> str:
     out: str = ""
@@ -29,6 +29,16 @@ nox.test.assert_eq_str(
     _lf(nox.base64.decode(MAIN_NOX)),
     _lf(nox.fs.read_to_string("templates/app/main.nox")),
     "main.nox embed"
+)
+nox.test.assert_eq_str(
+    _lf(nox.base64.decode(APP_NOX)),
+    _lf(nox.fs.read_to_string("templates/app/app.nox")),
+    "app.nox embed"
+)
+nox.test.assert_eq_str(
+    _lf(nox.base64.decode(RUNTIME_NOX)),
+    _lf(nox.fs.read_to_string("templates/app/runtime.nox")),
+    "runtime.nox embed"
 )
 nox.test.assert_eq_str(
     _lf(nox.base64.decode(WORKER_NOX)),

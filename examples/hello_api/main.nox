@@ -3,6 +3,7 @@
 import nox.http
 from nox.http import HttpRequest, HttpResponse
 import aether.application
+import aether.entry
 import aether.server
 import aether.config
 from aether.application import Application, EMPTY_HEADERS
@@ -164,22 +165,10 @@ def handle_bare(req: HttpRequest) -> HttpResponse:
     )
 
 def make_handle() -> (HttpRequest) -> HttpResponse:
-    aether.application.boot_with_config(cfg, build)
-    aether.application.arm_drain(cfg.port)
-    def bound(req: HttpRequest) -> HttpResponse:
-        return aether.application.dispatch_from_parts(
-            req.method, req.target, req.body, req.headers, req.peer_addr, cfg, build, req.conn
-        )
-    return bound
+    return aether.entry.boot_factory(cfg, build, True, True)
 
 def make_handle_bare() -> (HttpRequest) -> HttpResponse:
-    aether.application.boot_with_config(cfg, build)
-    aether.application.arm_drain(cfg.port)
-    def bound(req: HttpRequest) -> HttpResponse:
-        return aether.application.dispatch_from_parts(
-            req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, build
-        )
-    return bound
+    return aether.entry.boot_factory(cfg, build, False, True)
 
 aether.server.print_listen(cfg, aether.server.serve_mode(cfg, False))
 try:

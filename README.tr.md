@@ -5,7 +5,7 @@
 **[Nox](https://github.com/mburakmmm/nox-lang) için NestJS esintili API / backend framework’ü.**  
 Pythonic modüller, closure tabanlı DI, guard / pipe / interceptor, typed DTO, OpenAPI + Swagger UI, WebSocket gateway ve SQLite iş kuyrukları.
 
-**Sürüm:** 0.17.2 · **Lisans:** MIT · **Nox ≥ 2.2.113**  
+**Sürüm:** 0.17.3 · **Lisans:** MIT · **Nox ≥ 2.2.113**  
 Paket: `aether` · Repo: [github.com/mburakmmm/aether](https://github.com/mburakmmm/aether)
 
 > [Nyx](https://github.com/mburakmmm/nyx)’ten bağımsızdır (Rails tarzı full-stack). HTTP API için **Aether**; HTML monolit için **Nyx**.
@@ -24,7 +24,7 @@ Uygulama `nox.json`:
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.17.2"
+      "ref": "v0.17.3"
     }
   ]
 }
@@ -44,12 +44,16 @@ AETHER_ENV=development AETHER_WORKERS=1 NOX_POOL_WORKERS=1 noxc run main.nox
 ### CLI iskelet
 
 ```sh
-noxc install github.com/mburakmmm/aether@v0.17.2
+noxc install github.com/mburakmmm/aether@v0.17.3
 aether new myapi
 cd myapi && noxc fetch && chmod +x run.sh && ./run.sh
 ```
 
 ---
+
+## 0.17.3
+
+`GET /ready` hazır olma yoklaması. `AETHER_TRACE=1` W3C `traceparent` sürdürür. OpenAPI hata yanıtları ortak `Error` şemasını kullanır; korumalı işlemler `bearerAuth` ister. Drain yoklaması varsayılanı 25 ms. `aether new` rotaları `app.nox`, dinleme döngüsünü `runtime.nox` içine ayırır.
 
 ## 0.17.2
 
@@ -125,7 +129,7 @@ Nox tabanı **1.142.24**. `AETHER_IPV6=1` tek worker ile `listen_v6` + `serve_fd
 
 Nox tabanı **1.142.2**. JWT ve base64 `nox.jwt` / `nox.base64` üzerinden. Sorgu şemaları number ve bool kabul eder. Hata JSON’unda `line` vardır. Bağlı metod handler olur: `m.get("/ping", ctl.show)`.
 
-`HttpRequest` beşinci alan `peer_addr`. Drain kontrolü her istekte dosyaya bakmaz; worker başına `AETHER_STOP_POLL_MS` (varsayılan 200) önbellek. Ayrıntı `docs/SCOPE.md` ve `docs/NOX_LIMITATIONS.md`.
+`HttpRequest` beşinci alan `peer_addr`. Drain kontrolü her istekte dosyaya bakmaz; worker başına `AETHER_STOP_POLL_MS` (varsayılan 25) önbellek. Ayrıntı `docs/SCOPE.md` ve `docs/NOX_LIMITATIONS.md`.
 
 ## 0.6.5
 

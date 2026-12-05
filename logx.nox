@@ -52,6 +52,9 @@ def request_fields(extra: dict[str, str]) -> str:
     safe: dict[str, str] = redact_fields(extra)
     body: str = "{"
     body = body + "\"request_id\":" + nox.json.dump_string(aether.context.current_request_id())
+    trace_hdr: str = aether.context.current_traceparent()
+    if len(trace_hdr) > 0:
+        body = body + ",\"traceparent\":" + nox.json.dump_string(trace_hdr)
     keys: list[str] = safe.keys()
     i: int = 0
     while i < len(keys):

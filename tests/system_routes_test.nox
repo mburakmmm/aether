@@ -12,6 +12,7 @@ from aether.application import Application
 from aether.config import Config
 from aether.context import HttpContext
 from aether.errors import UnauthorizedError, ValidationError
+from aether.interceptor import InterceptorFns
 from aether.module import ModuleBuilder
 from aether.response import json_ok
 from nox.http import HttpResponse
@@ -127,5 +128,53 @@ sd_ok: HttpResponse = aether.testing.request_peer(app_open, "POST", "/__aether/s
 nox.test.assert_eq_int(sd_ok.status, 200, "shutdown skips early rate limit")
 nox.os.set_var("AETHER_SHUTDOWN_ROUTE", "0")
 aether.lifecycle.clear_shutdown(cfg_open.port)
+
+def deny_before(ctx: HttpContext) -> HttpResponse | None:
+    raise UnauthorizedError("interceptor denied")
+
+def pass_after(ctx: HttpContext, resp: HttpResponse) -> HttpResponse:
+    return resp
+
+def build_interceptor(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.use_interceptor(InterceptorFns(deny_before, pass_after))
+    m.get("/ping", ping)
+
+cfg_ix: Config = aether.config.defaults("test")
+cfg_ix.log_requests = False
+cfg_ix.metrics = True
+cfg_ix.rate_limit_enabled = False
+cfg_ix.port = 39113
+app_ix: Application = aether.application.boot_with_config(cfg_ix, build_interceptor)
+ix_ping: HttpResponse = aether.testing.request_peer(app_ix, "GET", "/ping", "", empty, peer)
+nox.test.assert_eq_int(ix_ping.status, 401, "global interceptor blocks /ping")
+ix_health: HttpResponse = aether.testing.request_peer(app_ix, "GET", "/health", "", empty, peer)
+nox.test.assert_eq_int(ix_health.status, 200, "health ignores global interceptor")
+ix_metrics: HttpResponse = aether.testing.request_peer(app_ix, "GET", "/metrics", "", empty, peer)
+nox.test.assert_eq_int(ix_metrics.status, 401, "metrics keeps global interceptors")
+ix_ready: HttpResponse = aether.testing.request_peer(app_ix, "GET", "/ready", "", empty, peer)
+nox.test.assert_eq_int(ix_ready.status, 200, "ready ignores global interceptor")
+
+def not_ready(ctx: HttpContext) -> bool:
+    return False
+
+def build_unready(app: Application) -> None:
+    app.on_ready(not_ready)
+    m: ModuleBuilder = app.module()
+    m.use_guard(deny_all)
+    m.get("/ping", ping)
+
+cfg_ready: Config = aether.config.defaults("test")
+cfg_ready.log_requests = False
+cfg_ready.metrics = False
+cfg_ready.rate_limit_enabled = False
+cfg_ready.port = 39114
+app_ready: Application = aether.application.boot_with_config(cfg_ready, build_unready)
+live: HttpResponse = aether.testing.request_peer(app_ready, "GET", "/health", "", empty, peer)
+nox.test.assert_eq_int(live.status, 200, "health stays live when not ready")
+rdy: HttpResponse = aether.testing.request_peer(app_ready, "GET", "/ready", "", empty, peer)
+nox.test.assert_eq_int(rdy.status, 503, "ready hook can fail the instance")
+blocked_ping: HttpResponse = aether.testing.request_peer(app_ready, "GET", "/ping", "", empty, peer)
+nox.test.assert_eq_int(blocked_ping.status, 401, "ready hook does not replace guards")
 
 print("system_routes_test ok")

@@ -37,6 +37,31 @@ nox.test.assert_true(nox.strings.contains(doc, "Test API"), "has title")
 nox.test.assert_true(nox.strings.contains(doc, "\"type\":\"boolean\""), "bool is boolean")
 nox.test.assert_true(nox.strings.contains(doc, "\"get\":"), "get operation")
 nox.test.assert_true(nox.strings.contains(doc, "\"patch\":"), "patch operation")
+nox.test.assert_true(nox.strings.contains(doc, "\"Error\":"), "error schema")
+nox.test.assert_true(nox.strings.contains(doc, "#/components/schemas/Error"), "error responses use the schema")
+nox.test.assert_true(nox.strings.contains(doc, "\"bearerAuth\""), "bearer scheme is declared")
+nox.test.assert_true(nox.strings.contains(doc, "\"security\"") == False, "unguarded app does not require bearer")
 
 aether.application.shutdown(app)
+
+def allow(ctx: HttpContext) -> bool:
+    return True
+
+def build_guarded(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.use_guard(allow)
+    m.get("/ping", allow_ping)
+
+def allow_ping(ctx: HttpContext) -> HttpResponse:
+    return json_ok("{\"pong\":true}")
+
+cfg_guard: Config = aether.config.defaults("test")
+cfg_guard.log_requests = False
+cfg_guard.openapi_title = "Guarded API"
+cfg_guard.port = 39121
+app_guard: Application = aether.application.boot_with_config(cfg_guard, build_guarded)
+guarded_doc: str = app_guard.openapi_doc
+nox.test.assert_true(nox.strings.contains(guarded_doc, "\"security\":[{\"bearerAuth\":[]}]"), "global guard requires bearer")
+nox.test.assert_true(nox.strings.contains(guarded_doc, "\"tags\":[\"system\"],\"responses\""), "health probe stays open")
+aether.application.shutdown(app_guard)
 print("openapi_test ok")

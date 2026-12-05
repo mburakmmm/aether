@@ -7,7 +7,7 @@ import nox.os
 import nox.fs
 import nox.strings
 import nox.base64
-from aether.cli_embed import PACKAGE_VERSION, MAIN_NOX, WORKER_NOX, WS_NOX, NOX_JSON, RUN_SH, RUN_RELEASE_SH
+from aether.cli_embed import PACKAGE_VERSION, MAIN_NOX, APP_NOX, RUNTIME_NOX, WORKER_NOX, WS_NOX, NOX_JSON, RUN_SH, RUN_RELEASE_SH
 from nox.os import OsError
 
 def _usage() -> None:
@@ -88,6 +88,8 @@ def _copy_template_file(src: str, dst: str, app_name: str) -> None:
 
 def _write_embedded(name: str) -> None:
     _write_scaffold(name + "/main.nox", nox.base64.decode(MAIN_NOX), name)
+    _write_scaffold(name + "/app.nox", nox.base64.decode(APP_NOX), name)
+    _write_scaffold(name + "/runtime.nox", nox.base64.decode(RUNTIME_NOX), name)
     _write_scaffold(name + "/worker.nox", nox.base64.decode(WORKER_NOX), name)
     _write_scaffold(name + "/nox.json", nox.base64.decode(NOX_JSON), name)
     _write_scaffold(name + "/ws.nox", nox.base64.decode(WS_NOX), name)
@@ -106,6 +108,8 @@ def cmd_new(name: str) -> None:
     if len(root) > 0:
         template_root: str = root + "/templates/app"
         _copy_template_file(template_root + "/main.nox", name + "/main.nox", name)
+        _copy_template_file(template_root + "/app.nox", name + "/app.nox", name)
+        _copy_template_file(template_root + "/runtime.nox", name + "/runtime.nox", name)
         _copy_template_file(template_root + "/worker.nox", name + "/worker.nox", name)
         _copy_template_file(template_root + "/nox.json", name + "/nox.json", name)
         _copy_template_file(template_root + "/ws.nox", name + "/ws.nox", name)

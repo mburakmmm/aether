@@ -10,7 +10,9 @@
 # Each limiter captures its own RateStore (not a process-global singleton).
 # A full store refuses a new key. It does not drop a live counter.
 # A known key is a dict lookup. Its own window resets in place.
-# The full list is scanned only when a new key needs a free slot.
+# Resetting the oldest window refreshes oldest_window_start_ms only.
+# The full list is scanned when a new key needs a free slot and some
+# bucket may already have expired, or when expired buckets are dropped.
 #
 # Scope: worker-local. Nox module globals / Application boot are per worker slot,
 # so each RateStore only sees traffic handled by that worker. With workers=N the
@@ -25,6 +27,10 @@ import aether.interceptor
 from aether.context import HttpContext
 from aether.errors import TooManyRequestsError
 from aether.interceptor import InterceptorFns
+
+class RateLimitError(Exception):
+    def __init__(self: RateLimitError, message: str) -> None:
+        self.message = message
 
 class RateBucket:
     key: str
@@ -46,6 +52,8 @@ class RateStore:
     oldest_window_start_ms: int
 
     def __init__(self: RateStore, max_buckets: int) -> None:
+        if max_buckets <= 0:
+            raise RateLimitError("rate limit max_buckets must be greater than 0")
         self.buckets = []
         self.index = {}
         self.max_buckets = max_buckets
@@ -62,6 +70,17 @@ class RateStore:
                 oldest = start
             i = i + 1
         self.index = fresh
+        self.oldest_window_start_ms = oldest
+
+    def _refresh_oldest(self: RateStore) -> None:
+        # Bucket positions did not change. Rebuild only the oldest timestamp.
+        oldest: int = 0
+        i: int = 0
+        while i < len(self.buckets):
+            start: int = self.buckets[i].window_start_ms
+            if oldest == 0 or start < oldest:
+                oldest = start
+            i = i + 1
         self.oldest_window_start_ms = oldest
 
     def _find(self: RateStore, key: str) -> int:
@@ -101,7 +120,7 @@ class RateStore:
                 b.count = 1
                 b.window_start_ms = now
                 if was_oldest:
-                    self._reindex()
+                    self._refresh_oldest()
                 return True
             if b.count >= max_n:
                 return False
@@ -122,10 +141,6 @@ class RateStore:
         if self.oldest_window_start_ms == 0 or now < self.oldest_window_start_ms:
             self.oldest_window_start_ms = now
         return True
-
-class RateLimitError(Exception):
-    def __init__(self: RateLimitError, message: str) -> None:
-        self.message = message
 
 def require_rate_limit_args(max_n: int, window_ms: int, max_buckets: int) -> None:
     # Same rules as AETHER_RATE_LIMIT boot checks. A zero window would clear

@@ -1,0 +1,95 @@
+# Listen loop for {{APP_NAME}}.
+# Nox serve_multicore accepts only a bare factory defined in this file.
+# Worker slots reset module globals, so cfg is loaded here and build stays
+# the function in app.nox (code, not a copied global).
+
+import nox.http
+from nox.http import HttpRequest, HttpResponse
+import app
+import aether.application
+import aether.server
+import aether.config
+from aether.application import Application, EMPTY_HEADERS
+from aether.config import Config
+
+cfg: Config = aether.config.load()
+
+# A bare function reference does not count as a use of the import, so the
+# compiler drops `app`. Call through this wrapper.
+def use_build(application: Application) -> None:
+    app.build(application)
+
+def handle(req: HttpRequest) -> HttpResponse:
+    return aether.application.dispatch_from_parts(
+        req.method, req.target, req.body, req.headers, req.peer_addr, cfg, use_build, req.conn
+    )
+
+def handle_bare(req: HttpRequest) -> HttpResponse:
+    return aether.application.dispatch_from_parts(
+        req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, use_build
+    )
+
+def make_handle() -> (HttpRequest) -> HttpResponse:
+    aether.application.boot_with_config(cfg, use_build)
+    aether.application.arm_drain(cfg.port)
+    def bound(req: HttpRequest) -> HttpResponse:
+        return aether.application.dispatch_from_parts(
+            req.method, req.target, req.body, req.headers, req.peer_addr, cfg, use_build, req.conn
+        )
+    return bound
+
+def make_handle_bare() -> (HttpRequest) -> HttpResponse:
+    aether.application.boot_with_config(cfg, use_build)
+    aether.application.arm_drain(cfg.port)
+    def bound(req: HttpRequest) -> HttpResponse:
+        return aether.application.dispatch_from_parts(
+            req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, use_build
+        )
+    return bound
+
+def serve() -> None:
+    aether.application.boot_for_serve(cfg, use_build)
+    aether.server.print_listen(cfg, aether.server.serve_mode(cfg, False))
+    try:
+        workers: int = aether.server.effective_workers(cfg)
+        aether.server.apply_pool_workers(cfg)
+        want_headers: bool = aether.server.materialize_request_headers(cfg)
+        if cfg.ipv6 and not aether.server.use_os_workers(cfg):
+            fd: int = aether.server.listen_v6_fd(cfg)
+            if aether.server.has_tls(cfg):
+                aether.server.require_tls_files(cfg)
+                if want_headers:
+                    nox.http.serve_fd_tls(fd, handle, cfg.tls_cert_path, cfg.tls_key_path)
+                else:
+                    nox.http.serve_fd_tls(fd, handle_bare, cfg.tls_cert_path, cfg.tls_key_path)
+            else:
+                if want_headers:
+                    nox.http.serve_fd(fd, handle)
+                else:
+                    nox.http.serve_fd(fd, handle_bare)
+        else:
+            if aether.server.has_tls(cfg):
+                aether.server.require_tls_files(cfg)
+                if aether.server.use_os_workers(cfg):
+                    if want_headers:
+                        nox.http.serve_multicore_tls(cfg.port, make_handle, workers, cfg.tls_cert_path, cfg.tls_key_path)
+                    else:
+                        nox.http.serve_multicore_tls(cfg.port, make_handle_bare, workers, cfg.tls_cert_path, cfg.tls_key_path)
+                else:
+                    if want_headers:
+                        nox.http.serve_tls(cfg.port, handle, cfg.tls_cert_path, cfg.tls_key_path)
+                    else:
+                        nox.http.serve_tls(cfg.port, handle_bare, cfg.tls_cert_path, cfg.tls_key_path)
+            else:
+                if aether.server.use_os_workers(cfg):
+                    if want_headers:
+                        nox.http.serve_multicore(cfg.port, make_handle, workers)
+                    else:
+                        nox.http.serve_multicore(cfg.port, make_handle_bare, workers)
+                else:
+                    if want_headers:
+                        nox.http.serve(cfg.port, handle)
+                    else:
+                        nox.http.serve(cfg.port, handle_bare)
+    finally:
+        aether.application.finalize_serve(cfg)

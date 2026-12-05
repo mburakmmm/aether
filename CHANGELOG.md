@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.17.3 — 2026-12-06
+
+Nox floor stays **2.2.113**.
+
+- `GET /ready` is the readiness probe. `Application.on_ready` can return false. `GET /health` stays liveness
+- `AETHER_TRACE=1` continues a valid W3C `traceparent` and puts it on the response and the request log
+- OpenAPI error responses share an `Error` schema. Guarded operations and `AETHER_OPENAPI_BEARER=1` require `bearerAuth`. Probes stay open
+- Drain poll default is 25 ms (`AETHER_STOP_POLL_MS`)
+- `aether new` keeps routes in `app.nox` and the listen loop in `runtime.nox`. `main.nox` only starts it
+- `aether.entry.boot_factory` boots one worker and returns the accept closure
+- `AETHER_LIFECYCLE_DIR` parents are created before the stopping file is written
+- Lifecycle poll and `await_workers_drained` use a monotonic clock
+- `RateStore` rejects a non-positive cap; renewing the oldest window does not rebuild the key index
+- `GET /health` has a regression test against a rejecting global interceptor
+- HTTPS smoke also boots an app created by `aether new`
+
 ## 0.17.2 — 2026-12-01
 
 Nox floor stays **2.2.113**.

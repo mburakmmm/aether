@@ -1,0 +1,33 @@
+# aether.entry - worker boot shared by serve factories.
+#
+# serve_multicore still needs a bare factory in the application package.
+# Call boot_factory from that factory. It runs inside the worker, after that
+# slot has reset its module globals, and returns the closure Nox will accept on.
+
+import nox.http
+from nox.http import HttpRequest, HttpResponse
+import aether.application
+import aether.config
+from aether.application import Application, EMPTY_HEADERS
+from aether.config import Config
+
+def boot_factory(
+    cfg: Config,
+    build: (Application) -> None,
+    with_headers: bool,
+    arm: bool
+) -> (HttpRequest) -> HttpResponse:
+    aether.application.boot_with_config(cfg, build)
+    if arm:
+        aether.application.arm_drain(cfg.port)
+    if with_headers:
+        def bound(req: HttpRequest) -> HttpResponse:
+            return aether.application.dispatch_from_parts(
+                req.method, req.target, req.body, req.headers, req.peer_addr, cfg, build, req.conn
+            )
+        return bound
+    def bound_bare(req: HttpRequest) -> HttpResponse:
+        return aether.application.dispatch_from_parts(
+            req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, build
+        )
+    return bound_bare

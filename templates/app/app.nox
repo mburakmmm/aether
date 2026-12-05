@@ -1,0 +1,21 @@
+# {{APP_NAME}} routes. This file is the application.
+# Keep build() idempotent: it runs once in every worker.
+
+import aether.application
+from aether.application import Application
+from aether.module import ModuleBuilder
+from aether.context import HttpContext
+from aether.response import json_ok
+from nox.http import HttpResponse
+
+class RootModule:
+    def configure(self: RootModule, m: ModuleBuilder) -> None:
+        m.get("/", self._root())
+
+    def _root(self: RootModule) -> (HttpContext) -> HttpResponse:
+        def root(ctx: HttpContext) -> HttpResponse:
+            return json_ok("{\"name\":\"{{APP_NAME}}\"}")
+        return root
+
+def build(app: Application) -> None:
+    RootModule().configure(app.module())

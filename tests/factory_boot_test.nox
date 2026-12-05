@@ -1,5 +1,6 @@
 import nox.test
 import aether.application
+import aether.entry
 import aether.config
 import aether.testing
 from aether.config import Config
@@ -21,12 +22,7 @@ cfg.metrics = False
 cfg.request_id = False
 
 def make_handle() -> (HttpRequest) -> HttpResponse:
-    aether.application.boot_with_config(cfg, build)
-    def bound(req: HttpRequest) -> HttpResponse:
-        return aether.application.dispatch_from_parts(
-            req.method, req.target, req.body, req.headers, "", cfg, build, req.conn
-        )
-    return bound
+    return aether.entry.boot_factory(cfg, build, True, False)
 
 handler: (HttpRequest) -> HttpResponse = make_handle()
 app: Application = aether.application.boot_with_config(cfg, build)

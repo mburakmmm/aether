@@ -8,7 +8,7 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 |------|------|
 | `AETHER_HOST` | Empty / `0.0.0.0` = all interfaces. IPv4/IPv6 **literal** → `nox.http.configure(bind_address=...)`. Hostname fails boot. |
 | `AETHER_PORT` | Listen port. Default drain tree is `<tmpdir>/aether-life-<port>/`. |
-| `AETHER_LIFECYCLE_DIR` | Optional parent: drain files live at `<dir>/<port>/`. When unset, `<tmpdir>/aether-life-<port>/` (`tmpdir` = `TMPDIR` / `TEMP` / `TMP` / platform temp). |
+| `AETHER_LIFECYCLE_DIR` | Optional parent: drain files live at `<dir>/<port>/`. Missing parents are created. When unset, `<tmpdir>/aether-life-<port>/` (`tmpdir` = `TMPDIR` / `TEMP` / `TMP` / platform temp). Poll and drain-wait use a monotonic clock. |
 | `AETHER_WORKERS` | OS accept workers for `serve_multicore*`. Default **1**. |
 | `NOX_POOL_WORKERS` | Nox M:N pool size. Export equal to `AETHER_WORKERS` before exec. |
 | `AETHER_IPV6` / `AETHER_IPV6_ONLY` | Dual-stack / v6-only; see `NOX_LIMITATIONS.md`. |
@@ -17,7 +17,7 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 
 ## Health and drain order
 
-1. LB marks the instance in service while `GET /health` returns **200**.
+1. LB marks the instance in service while `GET /health` returns **200**. Use `GET /ready` when the instance must also pass application checks (`Application.on_ready`). No hook means ready after boot.
 2. Start drain: `POST /__aether/shutdown` (only if `AETHER_SHUTDOWN_ROUTE=1`) or write the stopping file / call `request_shutdown` from the supervisor.
 3. While draining, `GET /health` and application traffic return **503** (LB removes the instance). Accept may still be open during the 503 window.
 4. `request_shutdown` / SIGTERM stop accept; in-flight work has `AETHER_DRAIN_TIMEOUT_MS` (default 10000).
@@ -28,6 +28,7 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 | Route | Built-in rate limit | Global guards | Global pipes / interceptors |
 |-------|---------------------|---------------|-----------------------------|
 | `GET /health` | no | no | no |
+| `GET /ready` | no | no | no |
 | `GET /metrics` | no | **yes** | **yes** |
 | `POST /__aether/shutdown` | no | **yes** | **yes** |
 
@@ -56,6 +57,7 @@ When emitting access logs (built-in `AETHER_LOG_REQUESTS` and/or an app intercep
 | Field | Meaning |
 |-------|---------|
 | `request_id` | UUID v7 when `AETHER_REQUEST_ID=1` |
+| `traceparent` | W3C trace header when `AETHER_TRACE=1` (default). A valid incoming trace id is kept; the parent id is this process. |
 | `method` | HTTP method |
 | `path` | Normalized path (no query) |
 | `status` | Response status |
@@ -66,7 +68,7 @@ When emitting access logs (built-in `AETHER_LOG_REQUESTS` and/or an app intercep
 Built-in line form (`AETHER_LOG_REQUESTS=1`):
 
 ```text
-METHOD /path -> STATUS ELAPSEDms id=REQUEST_ID
+METHOD /path -> STATUS ELAPSEDms id=REQUEST_ID trace=TRACEPARENT
 ```
 
 JSON form (demo interceptor): `aether.logx.info("http_request", {method, path, status, elapsed_ms})` — `request_id` is injected by `request_fields`.

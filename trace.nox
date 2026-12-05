@@ -1,0 +1,80 @@
+# aether.trace - W3C traceparent (version 00).
+#
+# A valid incoming header keeps its trace id. This process mints a new
+# parent id and answers with that header. Anything else is a new trace
+# with the sampled flag set.
+
+import nox.strings
+import nox.uuid
+
+def _hex_digit(b: int) -> bool:
+    if b >= 48 and b <= 57:
+        return True
+    if b >= 97 and b <= 102:
+        return True
+    if b >= 65 and b <= 70:
+        return True
+    return False
+
+def _is_hex(s: str, n: int) -> bool:
+    if len(s) != n:
+        return False
+    i: int = 0
+    while i < n:
+        if not _hex_digit(nox.strings.byte_at(s, i)):
+            return False
+        i = i + 1
+    return True
+
+def _all_zero(s: str) -> bool:
+    if len(s) == 0:
+        return True
+    i: int = 0
+    while i < len(s):
+        if s[i] != "0":
+            return False
+        i = i + 1
+    return True
+
+def _lower_hex(s: str) -> str:
+    return nox.strings.lower(s)
+
+def _mint(n: int) -> str:
+    raw: str = nox.uuid.uuid7()
+    out: str = ""
+    i: int = 0
+    while i < len(raw) and len(out) < n:
+        ch: str = raw[i]
+        if ch != "-":
+            out = out + ch
+        i = i + 1
+    while len(out) < n:
+        out = out + "0"
+    return _lower_hex(out)
+
+def _valid(header: str) -> bool:
+    parts: list[str] = nox.strings.split(header, "-")
+    if len(parts) < 4:
+        return False
+    version: str = parts[0]
+    if not _is_hex(version, 2):
+        return False
+    if _lower_hex(version) == "ff":
+        return False
+    if _lower_hex(version) == "00" and len(parts) != 4:
+        return False
+    if not _is_hex(parts[1], 32) or _all_zero(parts[1]):
+        return False
+    if not _is_hex(parts[2], 16) or _all_zero(parts[2]):
+        return False
+    if not _is_hex(parts[3], 2):
+        return False
+    return True
+
+# Empty or invalid input starts a new sampled trace. A valid input keeps
+# the trace id and flags, and replaces the parent id with this process.
+def continue_trace(header: str) -> str:
+    if not _valid(header):
+        return "00-" + _mint(32) + "-" + _mint(16) + "-01"
+    parts: list[str] = nox.strings.split(header, "-")
+    return "00-" + _lower_hex(parts[1]) + "-" + _mint(16) + "-" + _lower_hex(parts[3])

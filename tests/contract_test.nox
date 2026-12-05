@@ -1,0 +1,42 @@
+# Pins the stable JSON keys. A rename here is a breaking HTTP change.
+import nox.test
+import nox.strings
+import aether.application
+import aether.config
+import aether.testing
+from aether.config import Config
+from aether.application import Application
+from aether.module import ModuleBuilder
+from aether.context import HttpContext
+from aether.response import json_ok
+from nox.http import HttpResponse
+
+def ping(ctx: HttpContext) -> HttpResponse:
+    return json_ok("{\"pong\":true}")
+
+def build(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.get("/ping", ping)
+
+cfg: Config = aether.config.defaults("test")
+cfg.log_requests = False
+cfg.metrics = False
+cfg.trace = False
+cfg.request_id = False
+app: Application = aether.application.boot_with_config(cfg, build)
+
+health: HttpResponse = aether.testing.get(app, "/health")
+nox.test.assert_eq_int(health.status, 200, "health 200")
+nox.test.assert_eq_str(health.body, "{\"status\":\"ok\"}", "health body")
+
+ready: HttpResponse = aether.testing.get(app, "/ready")
+nox.test.assert_eq_int(ready.status, 200, "ready 200")
+nox.test.assert_eq_str(ready.body, "{\"status\":\"ready\"}", "ready body")
+
+missing: HttpResponse = aether.testing.get(app, "/missing")
+nox.test.assert_eq_int(missing.status, 404, "missing route is 404")
+nox.test.assert_true(nox.strings.contains(missing.body, "\"error\":{"), "error object")
+nox.test.assert_true(nox.strings.contains(missing.body, "\"code\":"), "error code")
+nox.test.assert_true(nox.strings.contains(missing.body, "\"message\":"), "error message")
+
+print("contract_test ok")

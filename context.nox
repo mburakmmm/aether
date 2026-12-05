@@ -24,6 +24,7 @@ _EMPTY_BODY: ValidatedBody = aether.body.from_raw("")
 class RequestState:
     active: bool
     request_id: str
+    traceparent: str
     input_json: str
     path: str
     method: str
@@ -32,6 +33,7 @@ class RequestState:
     def __init__(self: RequestState) -> None:
         self.active = False
         self.request_id = ""
+        self.traceparent = ""
         self.input_json = ""
         self.path = ""
         self.method = ""
@@ -71,6 +73,7 @@ def begin(rid: str, method: str, path: str) -> None:
     st: RequestState = _state()
     st.active = True
     st.request_id = rid
+    st.traceparent = ""
     st.method = method
     st.path = path
     st.input_json = ""
@@ -80,6 +83,7 @@ def finish() -> None:
     st: RequestState = _state()
     st.active = False
     st.request_id = ""
+    st.traceparent = ""
     st.input_json = ""
     st.path = ""
     st.method = ""
@@ -88,6 +92,12 @@ def finish() -> None:
 
 def current_request_id() -> str:
     return _state().request_id
+
+def set_traceparent(value: str) -> None:
+    _state().traceparent = value
+
+def current_traceparent() -> str:
+    return _state().traceparent
 
 def set_input_json(raw: str) -> None:
     _state().input_json = raw
@@ -764,6 +774,10 @@ class HttpContext:
         if len(self.request_id) > 0:
             if not aether.response.has_header(merged, "X-Request-Id"):
                 merged["X-Request-Id"] = self.request_id
+        trace_hdr: str = current_traceparent()
+        if len(trace_hdr) > 0:
+            if not aether.response.has_header(merged, "traceparent"):
+                merged["traceparent"] = trace_hdr
         allow: str = _stream_allow_origin(self.cors_origins, nox.web.header(self.request, "Origin"))
         if len(allow) > 0:
             if not aether.response.has_header(merged, "Access-Control-Allow-Origin"):

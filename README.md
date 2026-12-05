@@ -5,7 +5,7 @@
 **NestJS-inspired API / backend framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Pythonic modules, closure-based DI, guards / pipes / interceptors, typed DTOs, OpenAPI + Swagger UI, WebSocket gateways, and SQLite job queues.
 
-**Version:** 0.17.2 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
+**Version:** 0.17.3 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
 Package name: `aether` · Repo: [github.com/mburakmmm/aether](https://github.com/mburakmmm/aether)
 
 > Independent of [Nyx](https://github.com/mburakmmm/nyx) (Rails-style full-stack). Use **Aether** for HTTP APIs; use **Nyx** for monolithic HTML apps.
@@ -24,7 +24,7 @@ Add to your app’s `nox.json`:
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.17.2"
+      "ref": "v0.17.3"
     }
   ]
 }
@@ -44,7 +44,7 @@ AETHER_ENV=development AETHER_WORKERS=1 NOX_POOL_WORKERS=1 noxc run main.nox
 ### CLI scaffold
 
 ```sh
-noxc install github.com/mburakmmm/aether@v0.17.2
+noxc install github.com/mburakmmm/aether@v0.17.3
 aether new myapi
 cd myapi && noxc fetch && chmod +x run.sh && ./run.sh
 ```
@@ -108,6 +108,10 @@ finally:
 Dogfood: in-tree `examples/hello_api` (`/api/users…`) and the sibling reference app [`aether-demo`](https://github.com/mburakmmm/aether-demo) (Postgres + JWT + OpenAPI + health/drain).
 
 ---
+
+## What’s new in 0.17.3
+
+`GET /ready` is the readiness probe. `AETHER_TRACE=1` continues a W3C `traceparent`. OpenAPI error responses share an `Error` schema, and guarded operations require `bearerAuth`. Drain poll defaults to 25 ms. `aether new` splits routes (`app.nox`) from the listen loop (`runtime.nox`).
 
 ## What’s new in 0.17.2
 
@@ -181,7 +185,7 @@ Nox floor **1.142.24**. `AETHER_IPV6=1` listens with `listen_v6` and `serve_fd` 
 
 Nox floor **1.142.2**. JWT and base64 go through `nox.jwt` / `nox.base64` (exp, nbf, and iat stay in Aether). Query schemas accept number and bool. Error JSON includes `line`. Bound methods work as handlers: `m.get("/ping", ctl.show)`.
 
-`HttpRequest` takes `peer_addr`. `client_ip()` uses it unless trusted `X-Forwarded-For` is set. Drain checks cache the stopping file for `AETHER_STOP_POLL_MS` (default 200). `begin_shutdown` / `clear_shutdown` still publish on the calling worker immediately.
+`HttpRequest` takes `peer_addr`. `client_ip()` uses it unless trusted `X-Forwarded-For` is set. Drain checks cache the stopping file for `AETHER_STOP_POLL_MS` (default 25). `begin_shutdown` / `clear_shutdown` still publish on the calling worker immediately.
 
 ## What’s new in 0.6.5
 

@@ -7,10 +7,12 @@ Anything listed here is covered by the semver policy in [`SEMVER.md`](SEMVER.md)
 | Import | Role |
 |--------|------|
 | `aether.application` | `Application`, `boot_for_serve`, `boot_with_config`, `dispatch_from_parts`, `finalize_serve`, `arm_drain`, `EMPTY_HEADERS` |
+| `aether.entry` | `boot_factory` for a bare `make_handle` in the application package |
 | `aether.server` | Listen/serve helpers, `print_listen`, `effective_workers`, `apply_pool_workers`, TLS helpers |
 | `aether.config` | `Config`, `load`, `defaults`, env knobs |
 | `aether.module` | `ModuleBuilder`, `RouteOptions`, route registration |
 | `aether.context` | `HttpContext`, TaskLocal begin/finish, request values |
+| `aether.trace` | W3C `traceparent` parse and continue |
 | `aether.response` | `json_ok` / `json_created` / `json_no_content`, headers, cookies |
 | `aether.errors` | `HttpError` hierarchy |
 | `aether.dto` | `DtoSchema`, validation helpers |
@@ -33,7 +35,7 @@ Optional engine modules (`aether.engine_yyjson`, `aether.engine_brotli`, `aether
 
 ## Config env (stable names)
 
-`AETHER_PORT`, `AETHER_HOST`, `AETHER_WORKERS`, `AETHER_IPV6`, `AETHER_IPV6_ONLY`, `AETHER_OPENAPI`, `AETHER_LOG_REQUESTS`, `AETHER_REQUEST_ID`, `AETHER_LOG_LEVEL`, `AETHER_METRICS`, `AETHER_METRICS_ROUTES`, `AETHER_RATE_LIMIT*`, `AETHER_TRUST_X_FORWARDED_FOR`, `AETHER_TRUSTED_PROXIES`, `AETHER_REQUEST_HEADERS`, `AETHER_SHUTDOWN_ROUTE`, `AETHER_DRAIN_TIMEOUT_MS`, `AETHER_STOP_POLL_MS`, `AETHER_HTTP2`, `AETHER_HTTP3`, `AETHER_JSON`, TLS paths, body/header limits.
+`AETHER_PORT`, `AETHER_HOST`, `AETHER_WORKERS`, `AETHER_IPV6`, `AETHER_IPV6_ONLY`, `AETHER_OPENAPI`, `AETHER_OPENAPI_BEARER`, `AETHER_LOG_REQUESTS`, `AETHER_REQUEST_ID`, `AETHER_TRACE`, `AETHER_LOG_LEVEL`, `AETHER_METRICS`, `AETHER_METRICS_ROUTES`, `AETHER_RATE_LIMIT*`, `AETHER_TRUST_X_FORWARDED_FOR`, `AETHER_TRUSTED_PROXIES`, `AETHER_REQUEST_HEADERS`, `AETHER_SHUTDOWN_ROUTE`, `AETHER_DRAIN_TIMEOUT_MS`, `AETHER_STOP_POLL_MS`, `AETHER_HTTP2`, `AETHER_HTTP3`, `AETHER_JSON`, TLS paths, body/header limits.
 
 Process env consumed by Nox (not Aether-owned, but documented): `NOX_POOL_WORKERS`.
 
@@ -41,7 +43,8 @@ Process env consumed by Nox (not Aether-owned, but documented): `NOX_POOL_WORKER
 
 | Route | Early rate limit | Global guards | Global pipes / interceptors | Notes |
 |-------|------------------|---------------|-----------------------------|-------|
-| `GET /health` | skipped | skipped | skipped | LB probe; still **503** while draining |
+| `GET /health` | skipped | skipped | skipped | Liveness body `{"status":"ok"}`; still **503** while draining |
+| `GET /ready` | skipped | skipped | skipped | Readiness. No `on_ready` hook means ready after boot. A hook returning false is **503**. Still **503** while draining |
 | `GET /metrics` | skipped | **applied** | **applied** | Mounted only when `AETHER_METRICS` is on |
 | `POST /__aether/shutdown` | skipped | **applied** | **applied** | Opt-in (`AETHER_SHUTDOWN_ROUTE=1`); network ACL and/or global guard |
 | `/openapi.json`, `/docs` | applied | applied | applied | Normal app traffic |

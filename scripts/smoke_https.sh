@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# HTTPS smoke with a temporary self-signed cert (scaffold TLS branches).
+# HTTPS smoke with a temporary self-signed cert.
+# Covers examples/hello_api and an app produced by `aether new`.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT="${AETHER_PORT:-34750}"
@@ -27,7 +28,8 @@ KEY="$OUT/key.pem"
 
 kill_port() {
   local pids
-  pids="$(lsof -nP -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true)"
+  local listen="${AETHER_PORT:-$PORT}"
+  pids="$(lsof -nP -tiTCP:"$listen" -sTCP:LISTEN 2>/dev/null || true)"
   if [[ -n "$pids" ]]; then
     # shellcheck disable=SC2086
     kill -9 $pids 2>/dev/null || true
@@ -63,35 +65,66 @@ export AETHER_METRICS=0
 export AETHER_CORS_ORIGINS=
 export AETHER_REQUEST_HEADERS=1
 
-noxc run examples/hello_api/main.nox >"$LOG" 2>&1 &
-PID=$!
-
-ok=0
-for _ in $(seq 1 80); do
-  if curl -fsS -k "https://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
-    ok=1
-    break
-  fi
-  if ! kill -0 "$PID" 2>/dev/null; then
-    echo "https server exited" >&2
-    cat "$LOG" >&2 || true
+wait_https() {
+  local log="$1"
+  local label="$2"
+  ok=0
+  for _ in $(seq 1 80); do
+    if curl -fsS -k "https://127.0.0.1:${AETHER_PORT}/health" >/dev/null 2>&1; then
+      ok=1
+      break
+    fi
+    if ! kill -0 "$PID" 2>/dev/null; then
+      echo "$label server exited" >&2
+      cat "$log" >&2 || true
+      exit 1
+    fi
+    sleep 0.25
+  done
+  if [[ "$ok" != "1" ]]; then
+    echo "$label server did not become ready" >&2
+    cat "$log" >&2 || true
     exit 1
   fi
-  sleep 0.25
-done
-if [[ "$ok" != "1" ]]; then
-  echo "https server did not become ready" >&2
-  cat "$LOG" >&2 || true
-  exit 1
-fi
+  body="$(curl -fsS -k "https://127.0.0.1:${AETHER_PORT}/health")"
+  echo "$body" | grep -q '"status":"ok"'
+}
 
-body="$(curl -fsS -k "https://127.0.0.1:${PORT}/health")"
-echo "$body" | grep -q '"status":"ok"'
+stop_https() {
+  if [[ -n "${PID:-}" ]]; then
+    kill "$PID" 2>/dev/null || true
+    wait "$PID" 2>/dev/null || true
+  fi
+  PID=""
+  kill_port
+}
 
-kill "$PID" 2>/dev/null || true
-wait "$PID" 2>/dev/null || true
-PID=""
+noxc run examples/hello_api/main.nox >"$LOG" 2>&1 &
+PID=$!
+wait_https "$LOG" "hello_api"
+stop_https
+
+# Generated app: same TLS serve branches as `aether new`, not the in-tree example.
+SCAFFOLD="$OUT/scaffold"
+mkdir -p "$SCAFFOLD"
+(
+  cd "$SCAFFOLD"
+  unset AETHER_ROOT || true
+  noxc run "$ROOT/cli.nox" -- new httpsdemo
+  cd httpsdemo
+  noxc fetch
+)
+SCAFFOLD_LOG="$OUT/scaffold.log"
+export AETHER_PORT=$((PORT + 2))
 kill_port
+(
+  cd "$SCAFFOLD/httpsdemo"
+  noxc run main.nox
+) >"$SCAFFOLD_LOG" 2>&1 &
+PID=$!
+wait_https "$SCAFFOLD_LOG" "scaffold"
+stop_https
+export AETHER_PORT="$PORT"
 
 # Partial TLS must fail boot (cert without key).
 partial_log="$OUT/partial.log"

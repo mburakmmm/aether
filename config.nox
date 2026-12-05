@@ -14,6 +14,7 @@ class Config:
     workers: int
     log_requests: bool
     openapi_enabled: bool
+    openapi_bearer: bool
     openapi_title: str
     openapi_version: str
     jobs_db_path: str
@@ -31,6 +32,7 @@ class Config:
     metrics: bool
     metrics_routes: bool
     request_id: bool
+    trace: bool
     request_headers: bool
     ipv6: bool
     ipv6_only: bool
@@ -94,6 +96,7 @@ class Config:
         self.workers = workers
         self.log_requests = log_requests
         self.openapi_enabled = openapi_enabled
+        self.openapi_bearer = False
         self.openapi_title = openapi_title
         self.openapi_version = openapi_version
         self.jobs_db_path = jobs_db_path
@@ -111,6 +114,7 @@ class Config:
         self.metrics = metrics
         self.metrics_routes = metrics_routes
         self.request_id = request_id
+        self.trace = True
         self.request_headers = request_headers
         self.ipv6 = ipv6
         self.ipv6_only = ipv6_only
@@ -202,7 +206,7 @@ def defaults(env: str) -> Config:
         log_req,
         openapi_on,
         "Aether API",
-        "0.17.2",
+        "0.17.3",
         jobs,
         "",
         "",
@@ -241,6 +245,7 @@ def from_env() -> Config:
     cfg.workers = _env_int("AETHER_WORKERS", cfg.workers)
     cfg.log_requests = _env_bool("AETHER_LOG_REQUESTS", cfg.log_requests)
     cfg.openapi_enabled = _env_bool("AETHER_OPENAPI", cfg.openapi_enabled)
+    cfg.openapi_bearer = _env_bool("AETHER_OPENAPI_BEARER", cfg.openapi_bearer)
     cfg.openapi_title = _env_or("AETHER_OPENAPI_TITLE", cfg.openapi_title)
     cfg.openapi_version = _env_or("AETHER_OPENAPI_VERSION", cfg.openapi_version)
     cfg.jobs_db_path = _env_or("AETHER_JOBS_DB", cfg.jobs_db_path)
@@ -259,6 +264,7 @@ def from_env() -> Config:
     cfg.metrics = _env_bool("AETHER_METRICS", cfg.metrics)
     cfg.metrics_routes = _env_bool("AETHER_METRICS_ROUTES", cfg.metrics_routes)
     cfg.request_id = _env_bool("AETHER_REQUEST_ID", cfg.request_id)
+    cfg.trace = _env_bool("AETHER_TRACE", cfg.trace)
     cfg.request_headers = _env_bool("AETHER_REQUEST_HEADERS", cfg.request_headers)
     cfg.ipv6 = _env_bool("AETHER_IPV6", cfg.ipv6)
     cfg.ipv6_only = _env_bool("AETHER_IPV6_ONLY", cfg.ipv6_only)

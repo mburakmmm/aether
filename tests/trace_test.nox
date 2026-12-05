@@ -1,0 +1,69 @@
+import nox.test
+import nox.strings
+import aether.trace
+import aether.application
+import aether.config
+import aether.testing
+import aether.context
+import aether.response
+from aether.config import Config
+from aether.application import Application
+from aether.module import ModuleBuilder
+from aether.context import HttpContext
+from aether.response import json_ok
+from nox.http import HttpResponse
+
+kept: str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+continued: str = aether.trace.continue_trace(kept)
+nox.test.assert_true(nox.strings.contains(continued, "0af7651916cd43dd8448eb211c80319c"), "trace id kept")
+nox.test.assert_true(nox.strings.contains(continued, "b7ad6b7169203331") == False, "parent id replaced")
+nox.test.assert_true(nox.strings.starts_with(continued, "00-"), "version 00")
+nox.test.assert_true(nox.strings.ends_with(continued, "-01"), "flags kept")
+
+upper: str = aether.trace.continue_trace("00-0AF7651916CD43DD8448EB211C80319C-B7AD6B7169203331-01")
+nox.test.assert_true(nox.strings.contains(upper, "0af7651916cd43dd8448eb211c80319c"), "hex is lowercased")
+
+fresh: str = aether.trace.continue_trace("")
+nox.test.assert_eq_int(len(fresh), 55, "minted header length")
+nox.test.assert_true(nox.strings.ends_with(fresh, "-01"), "minted trace is sampled")
+
+zeros: str = "00-00000000000000000000000000000000-0000000000000001-01"
+minted: str = aether.trace.continue_trace(zeros)
+nox.test.assert_true(nox.strings.contains(minted, "00000000000000000000000000000000") == False, "all-zero trace id is rejected")
+
+def ping(ctx: HttpContext) -> HttpResponse:
+    return json_ok("{\"pong\":true}")
+
+def build(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.get("/ping", ping)
+
+cfg: Config = aether.config.defaults("test")
+cfg.log_requests = False
+cfg.metrics = False
+cfg.request_id = True
+cfg.trace = True
+cfg.request_headers = True
+app: Application = aether.application.boot_with_config(cfg, build)
+
+headers: dict[str, str] = {}
+headers["traceparent"] = kept
+hit: HttpResponse = aether.testing.get_headers(app, "/ping", headers)
+nox.test.assert_true(aether.response.has_header(hit.headers, "traceparent"), "response carries traceparent")
+nox.test.assert_true(nox.strings.contains(hit.headers["traceparent"], "0af7651916cd43dd8448eb211c80319c"), "response keeps trace id")
+nox.test.assert_true(nox.strings.contains(hit.headers["X-Request-Id"], "-"), "request id still set")
+
+bare: HttpResponse = aether.testing.get(app, "/ping")
+nox.test.assert_eq_int(len(bare.headers["traceparent"]), 55, "missing header mints a trace")
+
+cfg_off: Config = aether.config.defaults("test")
+cfg_off.log_requests = False
+cfg_off.metrics = False
+cfg_off.trace = False
+cfg_off.port = 39120
+app_off: Application = aether.application.boot_with_config(cfg_off, build)
+quiet: HttpResponse = aether.testing.get_headers(app_off, "/ping", headers)
+nox.test.assert_true(aether.response.has_header(quiet.headers, "traceparent") == False, "AETHER_TRACE=0 omits the header")
+nox.test.assert_eq_str(aether.context.current_traceparent(), "", "trace is cleared after the request")
+
+print("trace_test ok")

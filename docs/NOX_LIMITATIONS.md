@@ -100,7 +100,7 @@ Aether DI stays closure injection. `m.provide` is a name registry.
 
 ### Clocks and ids that Aether now calls
 
-`nox.time.monotonic_ns` has existed since 2.1.13. Request-log elapsed time and the in-memory rate-limit window use `monotonic_ns() // 1000000`. Queue lease times and the lifecycle drain poll stay on `now_ms`: those numbers are written down and compared after a restart.
+`nox.time.monotonic_ns` has existed since 2.1.13. Request-log elapsed time, the in-memory rate-limit window, the lifecycle poll cache, and `await_workers_drained` use `monotonic_ns() // 1000000`. Queue lease times stay on `now_ms`: those numbers are written down and compared after a restart. The stopping file itself stores no timestamp.
 
 `nox.uuid.uuid7` has existed since 2.1.7. Request ids and `boot_id` use it. Queue lease tokens and gateway connection ids stay `uuid4`, because a time-ordered id leaks when the token was minted.
 
@@ -205,5 +205,5 @@ There is no outbound HTTP client wrapper. Generators, mixins, `@property`, and `
 | `nox.http.multi` | 2.0.120 | several `Set-Cookie` lines |
 | `nox.web.cookie` / `expire_cookie` | 2.0.122 | `with_cookie` / `expire_cookie`. A `ValueError` becomes 400 |
 | `nox.log.set_level` | 2.0.93 | only when `AETHER_LOG_LEVEL` is non-empty |
-| `monotonic_ns` | 2.1.13 | request log and rate-limit windows. Queue and lifecycle stay on `now_ms` |
+| `monotonic_ns` | 2.1.13 | request log, rate-limit windows, lifecycle poll and drain wait. Queue leases stay on `now_ms` |
 | `uuid7` | 2.1.7 | request id and `boot_id`. Lease tokens and gateway ids stay `uuid4` |

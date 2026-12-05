@@ -19,7 +19,7 @@
 # is_stopping is on the request hot path (dispatch calls it twice). Module
 # globals are per worker slot, so the file stays the cross-slot source of
 # truth, but each slot caches the last stat for AETHER_STOP_POLL_MS
-# (default 200). begin_shutdown / clear_shutdown publish into the calling
+# (default 25). begin_shutdown / clear_shutdown publish into the calling
 # slot immediately. Other slots observe the file on their next request
 # after the window. AETHER_STOP_POLL_MS=0 stats on every call.
 
@@ -27,6 +27,7 @@ import nox.fs
 import nox.http
 import nox.os
 import nox.path
+import nox.strings
 import nox.tempfile
 import nox.time
 from nox.os import OsError
@@ -45,7 +46,7 @@ class StopCache:
         self.port = 0
         self.stopping = False
         self.checked_ms = 0
-        self.poll_ms = 200
+        self.poll_ms = 25
         self.poll_ready = False
 
 _stop_cache: StopCache = StopCache()
@@ -62,7 +63,7 @@ def _poll_ms() -> int:
         raw = nox.os.getenv("AETHER_STOP_POLL_MS")
     except OsError:
         raw = ""
-    ms: int = 200
+    ms: int = 25
     if len(raw) > 0:
         ms = int(raw)
     if ms < 0:
@@ -71,12 +72,17 @@ def _poll_ms() -> int:
     cache.poll_ready = True
     return ms
 
+def _mono_ms() -> int:
+    # In-process only. The stopping file stores no timestamp, so a wall-clock
+    # step must not stretch or shrink the poll window or the drain wait.
+    return nox.time.monotonic_ns() // 1000000
+
 def _publish_stopping(port: int, stopping: bool) -> None:
     cache: StopCache = _stop_cache
     cache.live = True
     cache.port = port
     cache.stopping = stopping
-    cache.checked_ms = nox.time.now_ms()
+    cache.checked_ms = _mono_ms()
 
 def _read_stopping(port: int) -> bool:
     hit: bool = nox.fs.exists(_stopping_path(port))
@@ -84,7 +90,7 @@ def _read_stopping(port: int) -> bool:
     cache.live = True
     cache.port = port
     cache.stopping = hit
-    cache.checked_ms = nox.time.now_ms()
+    cache.checked_ms = _mono_ms()
     return hit
 
 def root_dir(port: int) -> str:
@@ -110,19 +116,17 @@ def _ignore_fs(err: FsError) -> None:
     if len(msg) < 0:
         print(msg)
 
+def _mkdir_all(path: str) -> None:
+    # nox.fs.create_dir_all splits on '/'. path.join on Windows may use '\'.
+    normalized: str = path
+    if nox.strings.contains(path, "\\"):
+        normalized = nox.strings.replace(path, "\\", "/")
+    nox.fs.create_dir_all(normalized)
+
 def _ensure_tree(port: int) -> None:
-    root: str = root_dir(port)
-    workers: str = _workers_dir(port)
-    if not nox.fs.exists(root):
-        try:
-            nox.fs.create_dir(root)
-        except FsError as e:
-            _ignore_fs(e)
-    if not nox.fs.exists(workers):
-        try:
-            nox.fs.create_dir(workers)
-        except FsError as e:
-            _ignore_fs(e)
+    # Creates the port directory and any missing AETHER_LIFECYCLE_DIR parents.
+    # A failure surfaces here instead of a later write into a missing folder.
+    _mkdir_all(_workers_dir(port))
 
 def begin_shutdown(port: int) -> None:
     _ensure_tree(port)
@@ -157,7 +161,7 @@ def is_stopping(port: int) -> bool:
             return _read_stopping(port)
         if cache.stopping:
             return True
-        now: int = nox.time.now_ms()
+        now: int = _mono_ms()
         elapsed: int = now - cache.checked_ms
         if elapsed >= 0 and elapsed < poll:
             return False
@@ -191,14 +195,14 @@ def active_worker_count(port: int) -> int:
         return 0
 
 def await_workers_drained(port: int, timeout_ms: int) -> bool:
-    started: int = nox.time.now_ms()
+    started: int = _mono_ms()
     done: bool = False
     timed_out: bool = False
     while (not done) and (not timed_out):
         if active_worker_count(port) == 0:
             done = True
         else:
-            if nox.time.now_ms() - started >= timeout_ms:
+            if _mono_ms() - started >= timeout_ms:
                 timed_out = True
             else:
                 nox.time.sleep_ms(25)

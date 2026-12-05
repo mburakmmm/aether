@@ -119,6 +119,9 @@ def path_exists(routes: list[RouteDef], path: str) -> bool:
 def is_health_route(route: RouteDef) -> bool:
     return route.tag == "system" and route.pattern == "/health"
 
+def is_ready_route(route: RouteDef) -> bool:
+    return route.tag == "system" and route.pattern == "/ready"
+
 def is_metrics_route(route: RouteDef) -> bool:
     return route.tag == "system" and route.pattern == "/metrics"
 
@@ -134,20 +137,22 @@ def execute(
     global_interceptors: list[InterceptorFns]
 ) -> HttpResponse:
     # Built-in limiter runs before guards/pipes. System-route policy:
-    #   /health  — skip limiter, global guards, global pipes, global
-    #              interceptors (LB probe must not become 401/422/429 from
-    #              app-wide hooks). Still 503 while draining.
+    #   /health and /ready — skip limiter, global guards, global pipes,
+    #              global interceptors (LB probes must not become 401/422/429).
+    #              Still 503 while draining. /ready also runs on_ready hooks.
     #   /metrics — skip limiter only; global guards/pipes/interceptors
     #              still apply. Unmounted when AETHER_METRICS=0.
     #   /__aether/shutdown — skip limiter; keep global guards.
     # OpenAPI/docs stay normal application traffic.
     health: bool = is_health_route(route)
+    ready: bool = is_ready_route(route)
+    probe: bool = health or ready
     metrics: bool = is_metrics_route(route)
     drain: bool = is_drain_route(route)
-    skip_limiters: bool = health or metrics or drain
-    skip_global_guards: bool = health
-    skip_global_pipes: bool = health
-    skip_global_interceptors: bool = health
+    skip_limiters: bool = probe or metrics or drain
+    skip_global_guards: bool = probe
+    skip_global_pipes: bool = probe
+    skip_global_interceptors: bool = probe
     if len(early_limiters) > 0 and not skip_limiters:
         limited: BeforeResult = run_before(early_limiters, ctx)
         stopped: HttpResponse | None = limited.response
