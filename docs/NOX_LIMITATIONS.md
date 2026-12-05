@@ -100,7 +100,7 @@ Aether DI stays closure injection. `m.provide` is a name registry.
 
 ### Clocks and ids that Aether now calls
 
-`nox.time.monotonic_ns` has existed since 2.1.13. Request-log elapsed time, the in-memory rate-limit window, the lifecycle poll cache, and `await_workers_drained` use `monotonic_ns() // 1000000`. Queue lease times stay on `now_ms`: those numbers are written down and compared after a restart. The stopping file itself stores no timestamp.
+`nox.time.monotonic_ns` has existed since 2.1.13. Request-log elapsed time, the in-memory rate-limit window, the lifecycle poll cache, `await_workers_drained`, and the readiness deadline use `monotonic_ns() // 1000000`. Queue lease times stay on `now_ms`: those numbers are written down and compared after a restart. The stopping file itself stores no timestamp. The readiness deadline runs after each `on_ready` hook returns. A hook that never returns is not preempted.
 
 `nox.uuid.uuid7` has existed since 2.1.7. Request ids and `boot_id` use it. Queue lease tokens and gateway connection ids stay `uuid4`, because a time-ordered id leaks when the token was minted.
 

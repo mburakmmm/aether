@@ -97,6 +97,17 @@ class Application:
         fs.append(filt)
         hooks.exception_filters = fs
 
+# A hook that raises is not ready. The probe stays 503 and does not leak
+# the exception. Nox cannot cancel a hook that never returns; the deadline
+# is checked after each hook returns.
+def _call_ready(hook: (HttpContext) -> bool, ctx: HttpContext) -> bool:
+    try:
+        return hook(ctx)
+    except HttpError:
+        return False
+    except Exception:
+        return False
+
 def _mount_framework_routes(app: Application) -> None:
     empty: DtoSchema = DtoSchema("")
 
@@ -108,11 +119,17 @@ def _mount_framework_routes(app: Application) -> None:
     def ready(ctx: HttpContext) -> HttpResponse:
         if aether.lifecycle.is_stopping(app.config.port):
             raise ServiceUnavailableError("shutting down")
+        started: int = nox.time.monotonic_ns() // 1000000
+        limit: int = app.config.ready_timeout_ms
         i: int = 0
         hooks: list[(HttpContext) -> bool] = app._ready_hooks
         while i < len(hooks):
-            if hooks[i](ctx) == False:
+            if _call_ready(hooks[i], ctx) == False:
                 raise ServiceUnavailableError("not ready")
+            if limit > 0:
+                elapsed: int = (nox.time.monotonic_ns() // 1000000) - started
+                if elapsed >= limit:
+                    raise ServiceUnavailableError("not ready")
             i = i + 1
         return aether.response.json_ok("{\"status\":\"ready\"}")
 
@@ -272,6 +289,8 @@ def _validate_schema_names(routes: list[RouteDef]) -> None:
     while qi < len(queue):
         schema: DtoSchema = queue[qi]
         name: str = schema.name
+        if name == "Error":
+            raise AppError("DTO schema name is reserved: Error")
         fp: str = _schema_fingerprint(schema)
         k: int = 0
         found: bool = False
@@ -328,6 +347,8 @@ def _validate_boot(app: Application) -> None:
                     "duplicate route shape: " + shape_key + " (conflicts with " + key + ")"
                 )
             sj = sj + 1
+        if r.security != "" and r.security != "none" and r.security != "bearer" and r.security != "apiKey":
+            raise AppError("unknown OpenAPI security scheme: " + r.security)
         seen_routes.append(key)
         seen_shapes.append(shape_key)
         i = i + 1
@@ -357,7 +378,7 @@ def boot_with_config(cfg: Config, build: (Application) -> None) -> Application:
     build(app)
     _mount_framework_routes(app)
     _validate_boot(app)
-    secured: bool = cfg.openapi_bearer or len(app.hooks.guards) > 0
+    secured: bool = cfg.openapi_bearer
     app.openapi_doc = aether.openapi.build_document(cfg, app.route_table.routes, secured)
     rebuild_route_index(app.route_table)
     bind(app)

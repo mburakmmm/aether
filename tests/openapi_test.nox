@@ -61,7 +61,35 @@ cfg_guard.openapi_title = "Guarded API"
 cfg_guard.port = 39121
 app_guard: Application = aether.application.boot_with_config(cfg_guard, build_guarded)
 guarded_doc: str = app_guard.openapi_doc
-nox.test.assert_true(nox.strings.contains(guarded_doc, "\"security\":[{\"bearerAuth\":[]}]"), "global guard requires bearer")
-nox.test.assert_true(nox.strings.contains(guarded_doc, "\"tags\":[\"system\"],\"responses\""), "health probe stays open")
+nox.test.assert_true(nox.strings.contains(guarded_doc, "\"security\"") == False, "a guard is not bearerAuth")
 aether.application.shutdown(app_guard)
+
+def build_bearer(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.get("/ping", allow_ping)
+    opts: RouteOptions = RouteOptions()
+    opts.security = "apiKey"
+    m.route("GET", "/keys", allow_ping, opts)
+    m.security("none")
+    m.get("/public", allow_ping)
+
+cfg_bearer: Config = aether.config.defaults("test")
+cfg_bearer.log_requests = False
+cfg_bearer.openapi_title = "Bearer API"
+cfg_bearer.openapi_bearer = True
+cfg_bearer.port = 39122
+app_bearer: Application = aether.application.boot_with_config(cfg_bearer, build_bearer)
+bearer_doc: str = app_bearer.openapi_doc
+nox.test.assert_true(nox.strings.contains(bearer_doc, "\"/ping\":{\"get\":{\"security\":[{\"bearerAuth\":[]}]"), "default bearer on a normal route")
+nox.test.assert_true(nox.strings.contains(bearer_doc, "\"/keys\":{\"get\":{\"security\":[{\"apiKeyAuth\":[]}]"), "route apiKey overrides the default")
+nox.test.assert_true(nox.strings.contains(bearer_doc, "\"/public\":{\"get\":{\"responses\""), "security none stays open")
+nox.test.assert_true(
+    nox.strings.contains(bearer_doc, "\"/health\":{\"get\":{\"summary\":\"Health check\",\"tags\":[\"system\"],\"responses\""),
+    "health stays open under bearer"
+)
+nox.test.assert_true(
+    nox.strings.contains(bearer_doc, "\"/docs\":{\"get\":{\"summary\":\"Swagger UI\",\"tags\":[\"system\"],\"security\":[{\"bearerAuth\":[]}]"),
+    "docs follows the declared scheme"
+)
+aether.application.shutdown(app_bearer)
 print("openapi_test ok")

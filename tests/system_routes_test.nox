@@ -4,6 +4,8 @@
 
 import nox.test
 import nox.os
+import nox.time
+import nox.strings
 import aether.application
 import aether.config
 import aether.lifecycle
@@ -176,5 +178,41 @@ rdy: HttpResponse = aether.testing.request_peer(app_ready, "GET", "/ready", "", 
 nox.test.assert_eq_int(rdy.status, 503, "ready hook can fail the instance")
 blocked_ping: HttpResponse = aether.testing.request_peer(app_ready, "GET", "/ping", "", empty, peer)
 nox.test.assert_eq_int(blocked_ping.status, 401, "ready hook does not replace guards")
+
+def boom(ctx: HttpContext) -> bool:
+    raise UnauthorizedError("db down")
+
+def build_boom(app: Application) -> None:
+    app.on_ready(boom)
+
+cfg_boom: Config = aether.config.defaults("test")
+cfg_boom.log_requests = False
+cfg_boom.metrics = False
+cfg_boom.rate_limit_enabled = False
+cfg_boom.port = 39115
+app_boom: Application = aether.application.boot_with_config(cfg_boom, build_boom)
+blown: HttpResponse = aether.testing.request_peer(app_boom, "GET", "/ready", "", empty, peer)
+nox.test.assert_eq_int(blown.status, 503, "ready hook exception is 503")
+nox.test.assert_true(nox.strings.contains(blown.body, "db down") == False, "ready exception text stays hidden")
+
+def slow(ctx: HttpContext) -> bool:
+    begin: int = nox.time.monotonic_ns()
+    now: int = begin
+    while (now - begin) < 5000000:
+        now = nox.time.monotonic_ns()
+    return True
+
+def build_slow(app: Application) -> None:
+    app.on_ready(slow)
+
+cfg_slow: Config = aether.config.defaults("test")
+cfg_slow.log_requests = False
+cfg_slow.metrics = False
+cfg_slow.rate_limit_enabled = False
+cfg_slow.ready_timeout_ms = 1
+cfg_slow.port = 39116
+app_slow: Application = aether.application.boot_with_config(cfg_slow, build_slow)
+late: HttpResponse = aether.testing.request_peer(app_slow, "GET", "/ready", "", empty, peer)
+nox.test.assert_eq_int(late.status, 503, "ready deadline is 503")
 
 print("system_routes_test ok")

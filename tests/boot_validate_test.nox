@@ -133,4 +133,27 @@ while ki < len(app_key.route_table.routes):
 nox.test.assert_eq_str(rk, "GET /items/:id", "found items route_key")
 aether.application.shutdown(app_key)
 
+def build_reserved_error(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    err: DtoSchema = DtoSchema("Error")
+    err.require("code", "string")
+    m.post_body("/fail", empty_handler, "Fail", err, err)
+
+try:
+    aether.application.boot_with_config(cfg, build_reserved_error)
+    nox.test.assert_true(False, "Error schema should be reserved")
+except AppError as e6:
+    nox.test.assert_true(nox.strings.contains(e6.message, "reserved"), "reserved Error name")
+
+def build_bad_security(app: Application) -> None:
+    m: ModuleBuilder = app.module()
+    m.security("jwt")
+    m.get("/ping", empty_handler)
+
+try:
+    aether.application.boot_with_config(cfg, build_bad_security)
+    nox.test.assert_true(False, "unknown security scheme should raise")
+except AppError as e7:
+    nox.test.assert_true(nox.strings.contains(e7.message, "unknown OpenAPI security"), "security msg")
+
 print("boot_validate_test ok")

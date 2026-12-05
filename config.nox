@@ -33,6 +33,7 @@ class Config:
     metrics_routes: bool
     request_id: bool
     trace: bool
+    ready_timeout_ms: int
     request_headers: bool
     ipv6: bool
     ipv6_only: bool
@@ -115,6 +116,7 @@ class Config:
         self.metrics_routes = metrics_routes
         self.request_id = request_id
         self.trace = True
+        self.ready_timeout_ms = 1000
         self.request_headers = request_headers
         self.ipv6 = ipv6
         self.ipv6_only = ipv6_only
@@ -206,7 +208,7 @@ def defaults(env: str) -> Config:
         log_req,
         openapi_on,
         "Aether API",
-        "0.17.3",
+        "0.17.4",
         jobs,
         "",
         "",
@@ -265,6 +267,9 @@ def from_env() -> Config:
     cfg.metrics_routes = _env_bool("AETHER_METRICS_ROUTES", cfg.metrics_routes)
     cfg.request_id = _env_bool("AETHER_REQUEST_ID", cfg.request_id)
     cfg.trace = _env_bool("AETHER_TRACE", cfg.trace)
+    cfg.ready_timeout_ms = _env_int("AETHER_READY_TIMEOUT_MS", cfg.ready_timeout_ms)
+    if cfg.ready_timeout_ms < 0:
+        cfg.ready_timeout_ms = 0
     cfg.request_headers = _env_bool("AETHER_REQUEST_HEADERS", cfg.request_headers)
     cfg.ipv6 = _env_bool("AETHER_IPV6", cfg.ipv6)
     cfg.ipv6_only = _env_bool("AETHER_IPV6_ONLY", cfg.ipv6_only)

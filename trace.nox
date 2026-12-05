@@ -4,15 +4,17 @@
 # parent id and answers with that header. Anything else is a new trace
 # with the sampled flag set.
 
+import nox.crypto
 import nox.strings
-import nox.uuid
+
+# W3C traceparent version 00 requires lowercase hex. Uppercase is invalid
+# and starts a new trace. Ids come from OS entropy, not a UUIDv7 prefix:
+# the first 64 bits of a UUIDv7 are mostly a timestamp.
 
 def _hex_digit(b: int) -> bool:
     if b >= 48 and b <= 57:
         return True
     if b >= 97 and b <= 102:
-        return True
-    if b >= 65 and b <= 70:
         return True
     return False
 
@@ -39,18 +41,13 @@ def _all_zero(s: str) -> bool:
 def _lower_hex(s: str) -> str:
     return nox.strings.lower(s)
 
-def _mint(n: int) -> str:
-    raw: str = nox.uuid.uuid7()
-    out: str = ""
-    i: int = 0
-    while i < len(raw) and len(out) < n:
-        ch: str = raw[i]
-        if ch != "-":
-            out = out + ch
-        i = i + 1
-    while len(out) < n:
-        out = out + "0"
-    return _lower_hex(out)
+def _mint_bytes(n: int) -> str:
+    raw: str = nox.crypto.secure_random_hex(n)
+    if _all_zero(raw):
+        raw = nox.crypto.secure_random_hex(n)
+    if _all_zero(raw):
+        raw = nox.crypto.secure_random_hex(n)
+    return raw
 
 def _valid(header: str) -> bool:
     parts: list[str] = nox.strings.split(header, "-")
@@ -75,6 +72,6 @@ def _valid(header: str) -> bool:
 # the trace id and flags, and replaces the parent id with this process.
 def continue_trace(header: str) -> str:
     if not _valid(header):
-        return "00-" + _mint(32) + "-" + _mint(16) + "-01"
+        return "00-" + _mint_bytes(16) + "-" + _mint_bytes(8) + "-01"
     parts: list[str] = nox.strings.split(header, "-")
-    return "00-" + _lower_hex(parts[1]) + "-" + _mint(16) + "-" + _lower_hex(parts[3])
+    return "00-" + _lower_hex(parts[1]) + "-" + _mint_bytes(8) + "-" + _lower_hex(parts[3])

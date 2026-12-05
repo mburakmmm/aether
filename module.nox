@@ -38,6 +38,7 @@ class RouteDef:
     interceptors: list[InterceptorFns]
     route_key: str
     is_static: bool
+    security: str
 
     def __init__(
         self: RouteDef,
@@ -70,6 +71,7 @@ class RouteDef:
         self.guards = []
         self.pipes = []
         self.interceptors = []
+        self.security = ""
         self.route_key = method + " " + pattern
         self.is_static = True
         pi: int = 0
@@ -92,6 +94,7 @@ class RouteOptions:
     guards: list[(HttpContext) -> bool]
     pipes: list[(HttpContext) -> None]
     interceptors: list[InterceptorFns]
+    security: str
 
     def __init__(self: RouteOptions) -> None:
         empty: DtoSchema = DtoSchema("")
@@ -108,6 +111,7 @@ class RouteOptions:
         self.guards = []
         self.pipes = []
         self.interceptors = []
+        self.security = ""
 
 class RouteTable:
     routes: list[RouteDef]
@@ -173,6 +177,7 @@ class ModuleBuilder:
     _route_guards: list[(HttpContext) -> bool]
     _route_pipes: list[(HttpContext) -> None]
     _route_interceptors: list[InterceptorFns]
+    _route_security: str
     _default_tag: str
     _prefix: str
 
@@ -188,6 +193,7 @@ class ModuleBuilder:
         self._route_guards = []
         self._route_pipes = []
         self._route_interceptors = []
+        self._route_security = ""
         self._default_tag = ""
         self._prefix = ""
 
@@ -240,10 +246,16 @@ class ModuleBuilder:
         xs.append(interceptor)
         self._route_interceptors = xs
 
+    # OpenAPI scheme for the next route: "" inherits, "none", "bearer", "apiKey".
+    # A guard does not choose this. Boot rejects any other value.
+    def security(self: ModuleBuilder, scheme: str) -> None:
+        self._route_security = scheme
+
     def clear_route_meta(self: ModuleBuilder) -> None:
         self._route_guards = []
         self._route_pipes = []
         self._route_interceptors = []
+        self._route_security = ""
 
     def _join(self: ModuleBuilder, pattern: str) -> str:
         if len(self._prefix) == 0:
@@ -309,6 +321,7 @@ class ModuleBuilder:
         while i < len(self._route_interceptors):
             route.interceptors.append(self._route_interceptors[i])
             i = i + 1
+        route.security = self._route_security + ""
         table: RouteTable = self._table
         table.routes.append(route)
         self.clear_route_meta()
@@ -377,6 +390,8 @@ class ModuleBuilder:
         handler: (HttpContext) -> HttpResponse,
         opts: RouteOptions
     ) -> None:
+        if len(opts.security) > 0:
+            self._route_security = opts.security
         i: int = 0
         while i < len(opts.guards):
             self.route_guard(opts.guards[i])

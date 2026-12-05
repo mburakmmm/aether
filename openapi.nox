@@ -189,19 +189,19 @@ def _method_key(method: str) -> str:
 def _error_response(code: str, description: str) -> str:
     return nox.json.dump_string(code) + ":{\"description\":" + nox.json.dump_string(description) + ",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/Error\"}}}}"
 
-def _is_open_probe(route: RouteDef) -> bool:
+# Liveness and readiness skip guards at runtime, so they stay open in the
+# document. /docs and /openapi.json are normal traffic and follow the
+# declared scheme. A guard does not imply bearerAuth.
+def _security_scheme(route: RouteDef, default_bearer: bool) -> str:
     if route.pattern == "/health" or route.pattern == "/ready":
-        return True
-    if route.pattern == "/openapi.json" or route.pattern == "/docs":
-        return True
-    return False
-
-def _secure_operation(route: RouteDef, secured: bool) -> bool:
-    if _is_open_probe(route):
-        return False
-    if len(route.guards) > 0:
-        return True
-    return secured
+        return ""
+    if route.security == "none":
+        return ""
+    if route.security == "bearer" or route.security == "apiKey":
+        return route.security
+    if default_bearer:
+        return "bearer"
+    return ""
 
 def _operation_json(route: RouteDef, secured: bool) -> str:
     body: str = "{"
@@ -209,8 +209,11 @@ def _operation_json(route: RouteDef, secured: bool) -> str:
         body = body + "\"summary\":" + nox.json.dump_string(route.summary) + ","
     if len(route.tag) > 0:
         body = body + "\"tags\":[" + nox.json.dump_string(route.tag) + "],"
-    if _secure_operation(route, secured):
+    scheme: str = _security_scheme(route, secured)
+    if scheme == "bearer":
         body = body + "\"security\":[{\"bearerAuth\":[]}],"
+    if scheme == "apiKey":
+        body = body + "\"security\":[{\"apiKeyAuth\":[]}],"
     params: str = _parameters_json(route)
     if params != "[]":
         body = body + "\"parameters\":" + params + ","

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.4 — 2026-12-06
+
+Nox floor stays **2.2.113**.
+
+- Trace ids are 16 random bytes and parent ids are 8 random bytes. Uppercase hex in `traceparent` starts a new trace
+- OpenAPI `bearerAuth` comes from `AETHER_OPENAPI_BEARER` or `RouteOptions.security` (`bearer`, `apiKey`, `none`). A guard does not select a scheme. `/docs` and `/openapi.json` follow that declaration. `/health` and `/ready` stay open
+- The DTO name `Error` is reserved for the framework error schema
+- An `on_ready` hook that raises is **503**. `AETHER_READY_TIMEOUT_MS` (default 1000) fails a hook that returns after the deadline. A hook that never returns is not cancelled
+
 ## 0.17.3 — 2026-12-06
 
 Nox floor stays **2.2.113**.

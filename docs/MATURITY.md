@@ -35,6 +35,10 @@ Nox requires each `serve_multicore` factory to be a bare function in the same co
 
 - [x] A test fails if the stable health, readiness, or error JSON keys change
 
+## After 0.17.3
+
+Trace ids are random bytes, not a UUIDv7 prefix. Uppercase `traceparent` hex is rejected. OpenAPI security is declared (`AETHER_OPENAPI_BEARER`, `RouteOptions.security`); a guard is not a scheme. The DTO name `Error` is reserved. `on_ready` failures and the readiness deadline are 503. A hook that never returns is still not cancelled. Dogfood, an approved comparison, and a 1.0 tag stay outside this list.
+
 ## Outside this package
 
 Postgres, process-wide traces, an outbound HTTP client, and a shared quota or WebSocket bus stay separate packages. A 1.0 tag still waits on sustained dogfood and an approved comparison run.

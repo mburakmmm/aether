@@ -17,7 +17,7 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 
 ## Health and drain order
 
-1. LB marks the instance in service while `GET /health` returns **200**. Use `GET /ready` when the instance must also pass application checks (`Application.on_ready`). No hook means ready after boot.
+1. LB marks the instance in service while `GET /health` returns **200**. Use `GET /ready` when the instance must also pass application checks (`Application.on_ready`). No hook means ready after boot. A hook that returns false or raises is **503** and the error text is not returned. `AETHER_READY_TIMEOUT_MS` (default 1000) marks the instance not ready when the hooks return after that deadline. A hook that never returns still occupies the worker; Nox does not cancel it. While draining, liveness is also **503**, so a kubelet liveness probe needs a failure threshold that survives the drain window.
 2. Start drain: `POST /__aether/shutdown` (only if `AETHER_SHUTDOWN_ROUTE=1`) or write the stopping file / call `request_shutdown` from the supervisor.
 3. While draining, `GET /health` and application traffic return **503** (LB removes the instance). Accept may still be open during the 503 window.
 4. `request_shutdown` / SIGTERM stop accept; in-flight work has `AETHER_DRAIN_TIMEOUT_MS` (default 10000).
@@ -57,7 +57,7 @@ When emitting access logs (built-in `AETHER_LOG_REQUESTS` and/or an app intercep
 | Field | Meaning |
 |-------|---------|
 | `request_id` | UUID v7 when `AETHER_REQUEST_ID=1` |
-| `traceparent` | W3C trace header when `AETHER_TRACE=1` (default). A valid incoming trace id is kept; the parent id is this process. |
+| `traceparent` | W3C trace header when `AETHER_TRACE=1` (default). A valid lowercase header keeps its trace id. The parent id is 8 fresh random bytes. Uppercase hex starts a new trace. |
 | `method` | HTTP method |
 | `path` | Normalized path (no query) |
 | `status` | Response status |
