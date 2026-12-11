@@ -164,11 +164,11 @@ def handle_bare(req: HttpRequest) -> HttpResponse:
         req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, build
     )
 
-def make_handle() -> (HttpRequest) -> HttpResponse:
-    return aether.entry.boot_factory(cfg, build, True, True)
+def make_handle(config: str) -> (HttpRequest) -> HttpResponse:
+    return aether.entry.boot_factory(cfg, build, True, True, config)
 
-def make_handle_bare() -> (HttpRequest) -> HttpResponse:
-    return aether.entry.boot_factory(cfg, build, False, True)
+def make_handle_bare(config: str) -> (HttpRequest) -> HttpResponse:
+    return aether.entry.boot_factory(cfg, build, False, True, config)
 
 aether.server.print_listen(cfg, aether.server.serve_mode(cfg, False))
 try:

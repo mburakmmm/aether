@@ -9,8 +9,8 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 | `AETHER_HOST` | Empty / `0.0.0.0` = all interfaces. IPv4/IPv6 **literal** → `nox.http.configure(bind_address=...)`. Hostname fails boot. |
 | `AETHER_PORT` | Listen port. Default drain tree is `<tmpdir>/aether-life-<port>/`. |
 | `AETHER_LIFECYCLE_DIR` | Optional parent: drain files live at `<dir>/<port>/`. Missing parents are created. When unset, `<tmpdir>/aether-life-<port>/` (`tmpdir` = `TMPDIR` / `TEMP` / `TMP` / platform temp). Poll and drain-wait use a monotonic clock. |
-| `AETHER_WORKERS` | OS accept workers for `serve_multicore*`. Default **1**. |
-| `NOX_POOL_WORKERS` | Nox M:N pool size. Export equal to `AETHER_WORKERS` before exec. |
+| `AETHER_WORKERS` | OS accept workers for `serve_multicore*`. Default **1**. Nox ≥ 2.9 grows the pool to this value (max 64). |
+| `NOX_POOL_WORKERS` | Optional. `./run.sh` still exports it for child processes. The live pool no longer requires it to be set before exec. |
 | `AETHER_IPV6` / `AETHER_IPV6_ONLY` | Dual-stack / v6-only; see `NOX_LIMITATIONS.md`. |
 
 **Product default for maturity:** `AETHER_WORKERS=1` plus an external load balancer when you need horizontal scale. Multicore is opt-in when all mutable state is external (DB, Redis, etc.). In-memory `RateStore` and `Metrics` stay **worker-local**.
@@ -18,7 +18,7 @@ How to run an Aether HTTP API behind a load balancer. Companion to [`SCOPE.md`](
 ## Health and drain order
 
 1. LB marks the instance in service while `GET /health` returns **200**. Use `GET /ready` when the instance must also pass application checks (`Application.on_ready`). No hook means ready after boot. A hook that returns false or raises is **503** and the error text is not returned. `AETHER_READY_TIMEOUT_MS` (default 1000) marks the instance not ready when the hooks return after that deadline. A hook that never returns still occupies the worker; Nox does not cancel it. While draining, liveness is also **503**, so a kubelet liveness probe needs a failure threshold that survives the drain window.
-2. Start drain: `POST /__aether/shutdown` (only if `AETHER_SHUTDOWN_ROUTE=1`) or write the stopping file / call `request_shutdown` from the supervisor.
+2. Start drain: `POST /__aether/shutdown` (only if `AETHER_SHUTDOWN_ROUTE=1`) or write the stopping file / call `request_shutdown` from the supervisor. `begin_shutdown` also sets a process-local `nox.atomic.Event` when `AETHER_WORKERS>1`. Workers that received that handle in `handler_config` see it on the next request. An operator touch of the file is still observed within `AETHER_STOP_POLL_MS`.
 3. While draining, `GET /health` and application traffic return **503** (LB removes the instance). Accept may still be open during the 503 window.
 4. `request_shutdown` / SIGTERM stop accept; in-flight work has `AETHER_DRAIN_TIMEOUT_MS` (default 10000).
 5. Process exits; supervisor runs process-once cleanup (migrate is **not** inside `build()`).
@@ -85,8 +85,9 @@ In-memory limiter is worker-local. Prefer gateway/proxy quotas for cluster-wide 
 
 | Aether | Nox floor |
 |--------|-----------|
-| 0.17.x | ≥ 2.2.113 |
-| 1.0.x (target) | ≥ 2.2.113 (or the floor frozen at tag day) |
+| 0.17.0–0.17.4 | ≥ 2.2.113 |
+| 0.18.x | ≥ 2.9.0 |
+| 1.0.x (target) | ≥ 2.9.0 (or the floor frozen at tag day) |
 
 ## Checklist before production traffic
 

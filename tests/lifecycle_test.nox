@@ -110,6 +110,17 @@ nox.os.set_var("AETHER_LIFECYCLE_DIR", "")
 if nox.fs.exists(nested):
     nox.fs.remove_dir_all(nested)
 
+aether.lifecycle.ensure_drain_event()
+aether.lifecycle.begin_shutdown(34995)
+aether.lifecycle.clear_shutdown(PORT)
+event_flag: str = aether.lifecycle._stopping_path(34995)
+if nox.fs.exists(event_flag):
+    nox.fs.remove_file(event_flag)
+nox.test.assert_true(aether.lifecycle.is_stopping(34995), "drain event stays set after the file is removed")
+nox.test.assert_true(aether.lifecycle.is_stopping(PORT) == False, "event is scoped to its port")
+aether.lifecycle.clear_shutdown(34995)
+nox.test.assert_true(aether.lifecycle.is_stopping(34995) == False, "clear drops the drain event")
+
 aether.lifecycle.clear_shutdown(PORT)
 aether.lifecycle.clear_shutdown(cfg2.port)
 aether.lifecycle.clear_shutdown(cfg3.port)

@@ -8,6 +8,7 @@ import nox.http
 from nox.http import HttpRequest, HttpResponse
 import aether.application
 import aether.config
+import aether.lifecycle
 from aether.application import Application, EMPTY_HEADERS
 from aether.config import Config
 
@@ -15,8 +16,11 @@ def boot_factory(
     cfg: Config,
     build: (Application) -> None,
     with_headers: bool,
-    arm: bool
+    arm: bool,
+    drain_config: str
 ) -> (HttpRequest) -> HttpResponse:
+    # Arm before boot so this slot does not allocate a second Event.
+    aether.lifecycle.arm_drain_config(drain_config)
     aether.application.boot_with_config(cfg, build)
     if arm:
         aether.application.arm_drain(cfg.port)

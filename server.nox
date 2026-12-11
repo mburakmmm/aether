@@ -10,8 +10,9 @@
 #   def handle_bare(req: HttpRequest) -> HttpResponse:
 #       return aether.application.dispatch_from_parts(
 #           req.method, req.target, req.body, aether.application.EMPTY_HEADERS, req.peer_addr, cfg, build)
-#   # NOX_POOL_WORKERS must be in the process environment BEFORE exec
-#   # (LLVM $main pool, the default backend). apply_pool_workers is too late.
+#   # Nox >= 2.9 grows the pool inside serve_multicore. require_pool_env
+#   # calls nox.tasks.set_pool_workers. A qualified factory
+#   # (app.make_handle) is accepted; a function parameter is not.
 #   if aether.server.materialize_request_headers(cfg):
 #       nox.http.serve(cfg.port, handle)
 #   else:
@@ -23,10 +24,10 @@
 # Dual runtime (Nox 2.1.112, hosted QBE uses the same M:N pool):
 #   LLVM is the default (`noxc run`, `noxc build`, `noxc build --release`).
 #   QBE is `noxc --backend qbe`. A program that spawns or calls
-#   `serve_multicore` takes `$nox_pool_serve` on both. The pool size is
-#   NOX_POOL_WORKERS, read once at process start (CPU count when that
-#   variable is unset and the program contains serve_multicore). set_var
-#   cannot resize it. Each slot opens its own SO_REUSEPORT socket.
+#   `serve_multicore` takes `$nox_pool_serve` on both. Nox >= 2.9 starts
+#   that pool at 1 worker and grows it to num_threads when serve_multicore
+#   runs. set_pool_workers only grows (max 64). Each slot still has its
+#   own module globals.
 #   Module globals (AppBind, Metrics, RateStore, closures) stay per slot.
 #   Stolen tasks keep the globals of the slot that started them.
 #   See docs/SCOPE.md.
@@ -49,9 +50,11 @@ import nox.fs
 import nox.http
 import nox.log
 import nox.os
+import nox.tasks
 from nox.os import OsError
 import aether.config
 import aether.context
+import aether.lifecycle
 from aether.config import Config
 
 class ServerError(Exception):
@@ -99,8 +102,8 @@ def pool_workers_env() -> str:
     except OsError:
         return ""
 
-# True when the process already has NOX_POOL_WORKERS matching cfg.workers.
-# LLVM reads this at process start; in-process set_var cannot resize the pool.
+# True when NOX_POOL_WORKERS already names cfg.workers. Nox >= 2.9 also
+# grows the live pool in require_pool_env; the env var is for child processes.
 def pool_env_matches(cfg: Config) -> bool:
     return pool_workers_env() == pool_workers_wanted(cfg)
 
@@ -108,30 +111,22 @@ def pool_env_matches(cfg: Config) -> bool:
 def use_os_workers(cfg: Config) -> bool:
     return effective_workers(cfg) > 1
 
-# Best-effort: sets NOX_POOL_WORKERS for *child* processes spawned after this
-# call. Does NOT resize an already-created LLVM $main pool — export the
-# variable in the launching shell (scripts/aether_env.sh, run.sh).
+# Sets NOX_POOL_WORKERS for child processes. The live pool is resized by
+# require_pool_env / serve_multicore (Nox >= 2.9).
 def apply_pool_workers(cfg: Config) -> None:
     n: int = effective_workers(cfg)
     nox.os.set_var("NOX_POOL_WORKERS", str(n))
 
-# Both backends size the M:N pool before user code runs. workers>1 must
-# already see NOX_POOL_WORKERS equal to AETHER_WORKERS. set_var does not
-# add accept loops.
+# workers>1 grows the M:N pool to AETHER_WORKERS (max 64). serve_multicore
+# does this too. A pool that cannot grow (return 0) is left to that call.
 def require_pool_env(cfg: Config) -> None:
     if not use_os_workers(cfg):
         return
-    if pool_env_matches(cfg):
-        return
-    message: str = (
-        "AETHER_WORKERS=" + pool_workers_wanted(cfg) +
-        " requires NOX_POOL_WORKERS=" + pool_workers_wanted(cfg) +
-        " in the environment before the process starts (saw '" +
-        pool_workers_env() +
-        "'). The pool size is read at process start; set_var cannot resize it."
-    )
-    print(message)
-    raise ServerError(message)
+    n: int = effective_workers(cfg)
+    if n > 64:
+        raise ServerError("AETHER_WORKERS must be <= 64")
+    nox.tasks.set_pool_workers(n)
+    apply_pool_workers(cfg)
 
 def warn_pool_env(cfg: Config) -> None:
     require_pool_env(cfg)
@@ -153,9 +148,10 @@ def serve_mode(cfg: Config, want_ws: bool) -> str:
         return "ws"
     return "plain"
 
-# 0 = IPv4, 1 = dual-stack IPv6, 2 = IPv6 only. serve_multicore* reads this
-# from nox.http.configure (Nox 2.1.32). Windows ignores it. A single worker
-# still uses listen_v6 + serve_fd, which does not read ip_family.
+# 0 = IPv4, 1 = dual-stack IPv6, 2 = IPv6 only. Nox >= 2.8.2 applies
+# ip_family to serve, serve_tls, serve_ws, and listen* as well as
+# serve_multicore*. The single-worker IPv6 HTTP path still uses listen_v6
+# + serve_fd. Windows ignores ip_family.
 def http_ip_family(cfg: Config) -> int:
     if not cfg.ipv6:
         return 0
@@ -181,9 +177,9 @@ def listen_bind(cfg: Config) -> str:
         return ""
     return cfg.host
 
-# HTTP/3 is one UDP socket inside serve_tls / serve_fd_tls, not SO_REUSEPORT.
-# workers>1 would make every extra worker fail that bind. peer_addr is empty
-# on QUIC, so a rate limit cannot tell clients apart. WebSocket is not
+# Nox >= 2.9 opens HTTP/3 on each serve_multicore_tls worker (SO_REUSEPORT).
+# peer_addr is filled only with OpenSSL >= 4; 3.5/3.6 leave it empty, so a
+# rate limit would put every QUIC client in one bucket. WebSocket is not
 # carried on HTTP/3.
 def require_http3(cfg: Config) -> None:
     if not cfg.http3:
@@ -192,17 +188,13 @@ def require_http3(cfg: Config) -> None:
         raise ServerError("AETHER_HTTP3 requires AETHER_TLS_CERT and AETHER_TLS_KEY; QUIC listens beside serve_tls")
     if cfg.ws_enabled:
         raise ServerError("AETHER_HTTP3 does not carry WebSocket; leave AETHER_WS off")
-    if use_os_workers(cfg):
-        raise ServerError("AETHER_HTTP3 listens on one UDP socket; set AETHER_WORKERS=1")
     if cfg.rate_limit_enabled:
-        raise ServerError("AETHER_HTTP3 leaves peer_addr empty; AETHER_RATE_LIMIT cannot identify that client")
+        raise ServerError("AETHER_HTTP3 peer_addr needs OpenSSL >= 4; AETHER_RATE_LIMIT cannot identify a client when it is empty")
 
-# Single-worker WebSocket listen is AF_INET. Multicore WebSocket follows ip_family.
+# Nox >= 2.8.2 serve_ws reads ip_family, including the single-worker listener.
 def require_ipv6_listen(cfg: Config) -> None:
     if not cfg.ipv6:
         return
-    if cfg.ws_enabled and not use_os_workers(cfg):
-        raise ServerError("AETHER_IPV6 with AETHER_WS requires AETHER_WORKERS>1; single-worker serve_ws listens on IPv4")
 
 def listen_v6_fd(cfg: Config) -> int:
     require_ipv6_listen(cfg)
@@ -246,6 +238,8 @@ def apply_http_server(cfg: Config) -> None:
     # configure only writes bind_address when it is non-empty. Clear first so a
     # previous loopback bind cannot stick when the next boot wants 0.0.0.0.
     nox.http.clear_bind_address()
+    if use_os_workers(cfg):
+        aether.lifecycle.ensure_drain_event()
     nox.http.configure(
         cfg.max_body_bytes,
         cfg.max_header_bytes,
@@ -253,7 +247,10 @@ def apply_http_server(cfg: Config) -> None:
         cfg.max_connections,
         cfg.drain_timeout_ms,
         http_ip_family(cfg),
-        listen_bind(cfg)
+        listen_bind(cfg),
+        aether.lifecycle.drain_config(),
+        "{\"error\":{\"code\":\"payload_too_large\",\"message\":\"payload too large\"}}",
+        "application/json"
     )
     nox.http.set_http2(cfg.http2)
     require_http3(cfg)

@@ -17,17 +17,18 @@
 #   4) await_workers_drained waits until worker markers disappear (or timeout)
 #
 # is_stopping is on the request hot path (dispatch calls it twice). Module
-# globals are per worker slot, so the file stays the cross-slot source of
-# truth, but each slot caches the last stat for AETHER_STOP_POLL_MS
-# (default 25). begin_shutdown / clear_shutdown publish into the calling
-# slot immediately. Other slots observe the file on their next request
-# after the window. AETHER_STOP_POLL_MS=0 stats on every call.
+# globals are per worker slot. Nox 2.9 Event is one shared atomic cell:
+# the parent puts its handle in handler_config, each factory arms that
+# handle, and begin_shutdown is visible on the next request without the
+# file poll. The stopping file stays for an operator touch and for a
+# single-worker process. AETHER_STOP_POLL_MS (default 25) is that file
+# cache. AETHER_STOP_POLL_MS=0 stats the file on every call.
 
+import nox.atomic
 import nox.fs
 import nox.http
 import nox.os
 import nox.path
-import nox.strings
 import nox.tempfile
 import nox.time
 from nox.os import OsError
@@ -116,12 +117,71 @@ def _ignore_fs(err: FsError) -> None:
     if len(msg) < 0:
         print(msg)
 
+# One process listens on one port. The handle is shared; the port keeps
+# a test that drains a different port from observing this signal.
+# Fields are mutated in place. Rebinding the module global would not be
+# visible to other functions (list/global assignment copies).
+class DrainSlot:
+    handle: int
+    port: int
+
+    def __init__(self: DrainSlot) -> None:
+        self.handle = 0
+        self.port = 0
+
+_drain_slot: DrainSlot = DrainSlot()
+
+def drain_config() -> str:
+    slot: DrainSlot = _drain_slot
+    if slot.handle == 0:
+        return ""
+    return str(slot.handle)
+
+def ensure_drain_event() -> None:
+    slot: DrainSlot = _drain_slot
+    if slot.handle != 0:
+        return
+    ev: nox.atomic.Event = nox.atomic.new_event()
+    slot.handle = ev.handle
+
+# Worker factory: config is the decimal handle from handler_config.
+def arm_drain_config(config: str) -> None:
+    if len(config) == 0:
+        return
+    h: int = int(config)
+    if h <= 0:
+        return
+    slot: DrainSlot = _drain_slot
+    slot.handle = h
+
+def _event_live(port: int) -> bool:
+    slot: DrainSlot = _drain_slot
+    if slot.handle == 0:
+        return False
+    ev: nox.atomic.Event = nox.atomic.from_event_handle(slot.handle)
+    if not ev.is_set():
+        return False
+    if slot.port != 0 and slot.port != port:
+        return False
+    return True
+
+def _event_publish(port: int, stopping: bool) -> None:
+    slot: DrainSlot = _drain_slot
+    if slot.handle == 0:
+        return
+    ev: nox.atomic.Event = nox.atomic.from_event_handle(slot.handle)
+    if stopping:
+        ev.set()
+        slot.port = port
+    else:
+        if slot.port != 0 and slot.port != port:
+            return
+        ev.clear()
+        slot.port = 0
+
 def _mkdir_all(path: str) -> None:
-    # nox.fs.create_dir_all splits on '/'. path.join on Windows may use '\'.
-    normalized: str = path
-    if nox.strings.contains(path, "\\"):
-        normalized = nox.strings.replace(path, "\\", "/")
-    nox.fs.create_dir_all(normalized)
+    # Nox >= 2.8.1 create_dir_all accepts '/' and '\'.
+    nox.fs.create_dir_all(path)
 
 def _ensure_tree(port: int) -> None:
     # Creates the port directory and any missing AETHER_LIFECYCLE_DIR parents.
@@ -131,11 +191,13 @@ def _ensure_tree(port: int) -> None:
 def begin_shutdown(port: int) -> None:
     _ensure_tree(port)
     nox.fs.write_string(_stopping_path(port), "1\n")
+    _event_publish(port, True)
     _publish_stopping(port, True)
 
 # File drain first, then Nox's process-wide accept stop. In-flight requests
-# on this worker see the flag immediately; siblings see it within
-# AETHER_STOP_POLL_MS. serve* returns after the drain timeout. New
+# on this worker see the flag immediately. Siblings that armed the same
+# Event see it on the next request; a sibling that only has the file sees
+# it within AETHER_STOP_POLL_MS. serve* returns after the drain timeout. New
 # connections are refused, so a load balancer cannot observe 503 on this
 # call. POST /__aether/shutdown uses begin_shutdown and keeps listening.
 # SIGTERM stops accept without writing the file; finalize_serve writes it
@@ -151,9 +213,13 @@ def clear_shutdown(port: int) -> None:
             nox.fs.remove_file(path)
         except FsError as e:
             _ignore_fs(e)
+    _event_publish(port, False)
     _publish_stopping(port, False)
 
 def is_stopping(port: int) -> bool:
+    if _event_live(port):
+        _publish_stopping(port, True)
+        return True
     cache: StopCache = _stop_cache
     poll: int = _poll_ms()
     if cache.live and cache.port == port:

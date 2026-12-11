@@ -1,6 +1,6 @@
 # Aether scopes: Application / Worker / Request
 
-Proven against Nox ≥ 2.1.52 (`globals_blocks[g_worker_slot]` + `scripts/smoke_worker_bind.sh`). LLVM is the default backend. `serve_multicore` accept loops stay on the worker that opened them; stolen connection fibers keep that slot’s globals. Module globals are still per worker. Nox 2.1.120–2.1.140 shared module state is for programs that do not use `serve_multicore`. The factory model is unchanged, so `AppBind`, rate limit, metrics, and the engine hooks stay per worker.
+Proven against Nox ≥ 2.1.52 (`globals_blocks[g_worker_slot]` + `scripts/smoke_worker_bind.sh`). LLVM is the default backend. `serve_multicore` accept loops stay on the worker that opened them; stolen connection fibers keep that slot’s globals. Module globals are still per worker. Nox 2.1.120–2.1.140 shared module state is for programs that do not use `serve_multicore`. The factory model is unchanged, so `AppBind`, rate limit, metrics, and the engine hooks stay per worker. Nox ≥ 2.9 adds a process-local `Event` used for the drain signal; it does not share those worker slots.
 
 ## Scopes
 

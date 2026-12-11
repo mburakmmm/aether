@@ -1,6 +1,6 @@
 # Nox limitations
 
-Aether **0.17.0** requires **Nox ≥ 2.2.113**. The sections below the 0.11 note are the 2026-11-11 recheck on `noxc 2.1.52`. They were not re-run for this floor. `serve_multicore` still gives each worker its own module globals; Nox 2.1.120–2.1.140 did not change that factory model. On macOS and Windows, Nox 2.1.195 shares one listen socket across those workers so new connections are not stuck on a single SO_REUSEPORT acceptor. Linux still opens one SO_REUSEPORT socket per worker.
+Aether **0.18.0** requires **Nox ≥ 2.9.0**. Published 0.17.4 still requires **Nox ≥ 2.2.113**. What 2.9.0 closed, and what is still open, is in [`NOX_GAPS.md`](NOX_GAPS.md). The sections below the 0.11 note are the 2026-11-11 recheck on `noxc 2.1.52`. They were not re-run for this floor. `serve_multicore` still gives each worker its own module globals; Nox 2.1.120–2.1.140 did not change that factory model. On macOS and Windows, Nox 2.1.195 shares one listen socket across those workers so new connections are not stuck on a single SO_REUSEPORT acceptor. Linux still opens one SO_REUSEPORT socket per worker.
 
 ## 0.11.0 choices
 

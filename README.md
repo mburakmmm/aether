@@ -5,7 +5,7 @@
 **NestJS-inspired API / backend framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Pythonic modules, closure-based DI, guards / pipes / interceptors, typed DTOs, OpenAPI + Swagger UI, WebSocket gateways, and SQLite job queues.
 
-**Version:** 0.17.4 · **License:** MIT · **Requires Nox ≥ 2.2.113**  
+**Version:** 0.18.0 · **License:** MIT · **Requires Nox ≥ 2.9.0**  
 Package name: `aether` · Repo: [github.com/mburakmmm/aether](https://github.com/mburakmmm/aether)
 
 > Independent of [Nyx](https://github.com/mburakmmm/nyx) (Rails-style full-stack). Use **Aether** for HTTP APIs; use **Nyx** for monolithic HTML apps.
@@ -24,7 +24,7 @@ Add to your app’s `nox.json`:
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.17.4"
+      "ref": "v0.18.0"
     }
   ]
 }
@@ -44,7 +44,7 @@ AETHER_ENV=development AETHER_WORKERS=1 NOX_POOL_WORKERS=1 noxc run main.nox
 ### CLI scaffold
 
 ```sh
-noxc install github.com/mburakmmm/aether@v0.17.4
+noxc install github.com/mburakmmm/aether@v0.18.0
 aether new myapi
 cd myapi && noxc fetch && chmod +x run.sh && ./run.sh
 ```
@@ -108,6 +108,10 @@ finally:
 Dogfood: in-tree `examples/hello_api` (`/api/users…`) and the sibling reference app [`aether-demo`](https://github.com/mburakmmm/aether-demo) (Postgres + JWT + OpenAPI + health/drain).
 
 ---
+
+## What’s new in 0.18.0
+
+Nox floor is **2.9.0**. `AETHER_WORKERS` grows the pool (max 64). In-process drain uses `nox.atomic.Event`; the stopping file remains for an operator touch. `aether new` arms that handle. Oversized bodies are a JSON 413. HTTP/3 may run with more than one worker. Rate limit stays off on HTTP/3 until `peer_addr` is filled (OpenSSL ≥ 4). `nox.json` publishes with `v{version}`. `noxc build` installs the CLI from `build.nox`.
 
 ## What’s new in 0.17.4
 
@@ -319,8 +323,8 @@ m.get("/users/:id", self._show(svc))     # capture in closure
 |-----|---------------|--------|
 | `AETHER_ENV` | `development` | `development` \| `test` \| `production` |
 | `AETHER_HOST` / `AETHER_PORT` | `0.0.0.0` / `3000` | Port is the listen port. Empty and `0.0.0.0` bind every interface. An IPv4 or IPv6 literal is passed to `nox.http.configure(bind_address=...)`. A hostname fails boot |
-| `AETHER_WORKERS` | `1` | Set `>1` for multicore. Also export `NOX_POOL_WORKERS` to the same value **before** launching (`./run.sh`) |
-| `NOX_POOL_WORKERS` | (unset) | Nox `--release` `$main` pool size. Read at process start — `set_var` in `main` is too late |
+| `AETHER_WORKERS` | `1` | Set `>1` for multicore. Nox ≥ 2.9 grows the pool in `serve_multicore` (max 64). `./run.sh` still exports `NOX_POOL_WORKERS` for child processes |
+| `NOX_POOL_WORKERS` | (unset) | Optional. Nox ≥ 2.9 starts a `serve_multicore` program at 1 worker and grows it to `AETHER_WORKERS`. `set_pool_workers` only grows |
 | `AETHER_REQUEST_ID` | on | `0` skips `uuid4` + `X-Request-Id` |
 | `AETHER_REQUEST_HEADERS` | on | `0` uses `handle_bare` (Nox skips copying request headers) |
 | `AETHER_OPENAPI` | on (off in prod) | `/openapi.json`, `/docs` |
@@ -372,8 +376,8 @@ Do **not** close over `Application` (`dispatch(app, req)`). The factory calls `b
 `dispatch_from_parts(method, target, body, headers, peer_addr, cfg, build, conn)`. Pass `""` instead of `req.peer_addr` on a throughput
 handle so Nox skips the peer-string retain. `dispatch_ensure` still boots an empty slot when the entry used a bare `handle`. See [docs/SCOPE.md](docs/SCOPE.md).
 
-Production: `AETHER_WORKERS=4 NOX_POOL_WORKERS=4 noxc build -o app && ./app`
-(Nox ≥ 2.2.113, macOS/arm64). `--release` aynı LLVM backend’inin optimize halidir. Dev: `./run.sh`. `AETHER_IPV6=1` with one worker uses `listen_v6`. With `AETHER_WORKERS>1` the same flag is `ip_family` on `serve_multicore*`. Pass `req.conn` from the full `handle`. `handle_bare` leaves `conn` at 0.
+Production, in an app: `AETHER_WORKERS=4 NOX_POOL_WORKERS=4 noxc build --release -o app main.nox && ./app`
+(Nox ≥ 2.9.0, macOS/arm64). `--release` aynı LLVM backend’inin optimize halidir. Dev: `./run.sh`. `AETHER_IPV6=1` with one worker uses `listen_v6`. With `AETHER_WORKERS>1` the same flag is `ip_family` on `serve_multicore*`. Pass `req.conn` from the full `handle`. `handle_bare` leaves `conn` at 0.
 
 ## License
 

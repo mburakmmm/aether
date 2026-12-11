@@ -17,6 +17,16 @@ import json
 print(json.load(open("nox.json"))["requires"][0]["ref"])
 PY
 )"
+JSON_VERSION="$(python3 - <<'PY'
+import json
+print(json.load(open("nox.json"))["version"])
+PY
+)"
+PUBLISH_REF="$(python3 - <<'PY'
+import json
+print(json.load(open("nox.json"))["publish"]["ref"])
+PY
+)"
 LOCK_REF="$(python3 - <<'PY'
 import json
 print(json.load(open("nox.lock"))["packages"][0]["ref"])
@@ -28,6 +38,14 @@ print(json.load(open("nox.lock"))["packages"][0]["repo"])
 PY
 )"
 
+if [[ "$JSON_VERSION" != "$VERSION" ]]; then
+  echo "nox.json version=$JSON_VERSION expected $VERSION" >&2
+  exit 1
+fi
+if [[ "$PUBLISH_REF" != 'v{version}' ]]; then
+  echo "nox.json publish.ref=$PUBLISH_REF expected v{version}" >&2
+  exit 1
+fi
 if [[ "$JSON_REF" != "$EXPECT_REF" ]]; then
   echo "nox.json ref=$JSON_REF expected $EXPECT_REF" >&2
   exit 1

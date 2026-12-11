@@ -10,6 +10,7 @@ from nox.http import HttpRequest, HttpResponse
 # AETHER_JSON=yyjson uses the scalar fast path (POST /echo is one string).
 import aether.engine_yyjson
 import aether.application
+import aether.lifecycle
 import aether.server
 import aether.config
 from aether.application import Application, EMPTY_HEADERS
@@ -50,7 +51,8 @@ def handle_bare(req: HttpRequest) -> HttpResponse:
         req.method, req.target, req.body, EMPTY_HEADERS, "", cfg, build
     )
 
-def make_handle() -> (HttpRequest) -> HttpResponse:
+def make_handle(config: str) -> (HttpRequest) -> HttpResponse:
+    aether.lifecycle.arm_drain_config(config)
     aether.application.boot_with_config(cfg, build)
     aether.application.arm_drain(cfg.port)
     def bound(req: HttpRequest) -> HttpResponse:
@@ -59,7 +61,8 @@ def make_handle() -> (HttpRequest) -> HttpResponse:
         )
     return bound
 
-def make_handle_bare() -> (HttpRequest) -> HttpResponse:
+def make_handle_bare(config: str) -> (HttpRequest) -> HttpResponse:
+    aether.lifecycle.arm_drain_config(config)
     aether.application.boot_with_config(cfg, build)
     aether.application.arm_drain(cfg.port)
     def bound(req: HttpRequest) -> HttpResponse:

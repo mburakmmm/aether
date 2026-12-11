@@ -1,54 +1,40 @@
 # Listen loop for {{APP_NAME}}.
-# Nox serve_multicore accepts only a bare factory defined in this file.
+# Nox >= 2.9 accepts serve_multicore factories defined here or imported.
+# A function parameter is still rejected, so the names stay in this file.
 # Worker slots reset module globals, so cfg is loaded here and build stays
-# the function in app.nox (code, not a copied global).
+# the function in app.nox. make_handle's str is handler_config (drain Event
+# handle). boot_factory arms that handle before the worker boots.
 
 import nox.http
 from nox.http import HttpRequest, HttpResponse
 import app
 import aether.application
+import aether.entry
 import aether.server
 import aether.config
-from aether.application import Application, EMPTY_HEADERS
+from aether.application import EMPTY_HEADERS
 from aether.config import Config
 
 cfg: Config = aether.config.load()
 
-# A bare function reference does not count as a use of the import, so the
-# compiler drops `app`. Call through this wrapper.
-def use_build(application: Application) -> None:
-    app.build(application)
-
 def handle(req: HttpRequest) -> HttpResponse:
     return aether.application.dispatch_from_parts(
-        req.method, req.target, req.body, req.headers, req.peer_addr, cfg, use_build, req.conn
+        req.method, req.target, req.body, req.headers, req.peer_addr, cfg, app.build, req.conn
     )
 
 def handle_bare(req: HttpRequest) -> HttpResponse:
     return aether.application.dispatch_from_parts(
-        req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, use_build
+        req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, app.build
     )
 
-def make_handle() -> (HttpRequest) -> HttpResponse:
-    aether.application.boot_with_config(cfg, use_build)
-    aether.application.arm_drain(cfg.port)
-    def bound(req: HttpRequest) -> HttpResponse:
-        return aether.application.dispatch_from_parts(
-            req.method, req.target, req.body, req.headers, req.peer_addr, cfg, use_build, req.conn
-        )
-    return bound
+def make_handle(config: str) -> (HttpRequest) -> HttpResponse:
+    return aether.entry.boot_factory(cfg, app.build, True, True, config)
 
-def make_handle_bare() -> (HttpRequest) -> HttpResponse:
-    aether.application.boot_with_config(cfg, use_build)
-    aether.application.arm_drain(cfg.port)
-    def bound(req: HttpRequest) -> HttpResponse:
-        return aether.application.dispatch_from_parts(
-            req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, use_build
-        )
-    return bound
+def make_handle_bare(config: str) -> (HttpRequest) -> HttpResponse:
+    return aether.entry.boot_factory(cfg, app.build, False, True, config)
 
 def serve() -> None:
-    aether.application.boot_for_serve(cfg, use_build)
+    aether.application.boot_for_serve(cfg, app.build)
     aether.server.print_listen(cfg, aether.server.serve_mode(cfg, False))
     try:
         workers: int = aether.server.effective_workers(cfg)

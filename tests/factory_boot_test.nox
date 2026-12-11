@@ -21,10 +21,10 @@ cfg.log_requests = False
 cfg.metrics = False
 cfg.request_id = False
 
-def make_handle() -> (HttpRequest) -> HttpResponse:
-    return aether.entry.boot_factory(cfg, build, True, False)
+def make_handle(config: str) -> (HttpRequest) -> HttpResponse:
+    return aether.entry.boot_factory(cfg, build, True, False, config)
 
-handler: (HttpRequest) -> HttpResponse = make_handle()
+handler: (HttpRequest) -> HttpResponse = make_handle("")
 app: Application = aether.application.boot_with_config(cfg, build)
 resp: HttpResponse = aether.testing.get(app, "/ping")
 nox.test.assert_eq_int(resp.status, 200, "factory boot still serves")

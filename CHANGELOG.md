@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 — 2026-12-11
+
+Nox floor moves to **2.9.0**.
+
+- `serve_multicore` grows the task pool to `AETHER_WORKERS` (max 64). `NOX_POOL_WORKERS` no longer has to match before process start
+- In-process drain uses `nox.atomic.Event` via `handler_config`. The stopping file remains for an operator touch. Siblings that armed the handle see the drain on the next request. `aether new` factories call `boot_factory`, so those workers arm the same handle
+- A body over `AETHER_MAX_BODY_BYTES` is a JSON 413 (`payload_too_large`) on HTTP/1.1, HTTP/2, and HTTP/3
+- HTTP/3 may run with `AETHER_WORKERS>1` (`serve_multicore_tls`). Rate limit stays off: `peer_addr` is empty unless OpenSSL ≥ 4
+- Single-worker `serve_ws` follows `ip_family` (Nox ≥ 2.8.2)
+- `serve_multicore` accepts an imported factory name. A function parameter is still rejected, so the listen loop stays in the application package
+- `nox.json` carries `version`, `repository`, `description`, `license`, `tags`, and `"publish": {"ref": "v{version}"}`. `noxc build` installs the CLI from `build.nox`; `noxc build test` runs the unit suite. A single file is still `noxc build <file.nox>`
+
 ## 0.17.4 — 2026-12-06
 
 Nox floor stays **2.2.113**.

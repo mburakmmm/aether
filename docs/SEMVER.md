@@ -38,7 +38,8 @@ When a MINOR or MAJOR ships a behavior change, add a `CHANGELOG.md` subsection:
 
 | Aether | Requires Nox | Notes |
 |--------|--------------|-------|
-| 0.17.x | ≥ 2.2.113 | Shared listen on macOS/Windows (Nox 2.1.195+); `AETHER_HOST` bind literals |
-| 1.0.0 (candidate) | ≥ 2.2.113 (or floor on tag day) | Freeze surface in `API_1.0.md` |
+| 0.17.0–0.17.4 | ≥ 2.2.113 | Shared listen on macOS/Windows (Nox 2.1.195+); `AETHER_HOST` bind literals |
+| 0.18.0 | ≥ 2.9.0 | Drain `Event`, pool grow, JSON 413, HTTP/3 on `serve_multicore_tls`, `build.nox` |
+| 1.0.0 (candidate) | ≥ 2.9.0 (or floor on tag day) | Freeze surface in `API_1.0.md` |
 
 Consumers should pin Aether with an exact tag (`v0.17.0`) and keep Nox at or above the floor in CI.

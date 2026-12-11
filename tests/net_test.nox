@@ -32,12 +32,7 @@ ws: Config = aether.config.defaults("test")
 ws.ipv6 = True
 ws.workers = 1
 ws.ws_enabled = True
-rejected: bool = False
-try:
-    aether.server.require_ipv6_listen(ws)
-except ServerError as e:
-    rejected = len(e.message) > 0
-nox.test.assert_true(rejected, "single-worker websocket stays ipv4")
+aether.server.require_ipv6_listen(ws)
 
 h3: Config = aether.config.defaults("test")
 h3.http3 = True
@@ -60,12 +55,7 @@ nox.test.assert_true(rejected_ws, "http3 rejects websocket")
 
 h3.ws_enabled = False
 h3.workers = 4
-rejected_workers: bool = False
-try:
-    aether.server.require_http3(h3)
-except ServerError as e4:
-    rejected_workers = len(e4.message) > 0
-nox.test.assert_true(rejected_workers, "http3 rejects multicore")
+aether.server.require_http3(h3)
 
 h3.workers = 1
 h3.rate_limit_enabled = True

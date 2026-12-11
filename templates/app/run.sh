@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch with NOX_POOL_WORKERS set *before* noxc (required for --release $main pool).
+# Nox >= 2.9 grows the live pool inside serve_multicore. The export remains for child processes.
 set -euo pipefail
 cd "$(dirname "$0")"
 export AETHER_ENV="${AETHER_ENV:-development}"

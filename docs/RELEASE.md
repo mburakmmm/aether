@@ -7,6 +7,8 @@ Before tagging, these three must agree:
 | Source | Value |
 |--------|--------|
 | `VERSION` | `X.Y.Z` (no `v` prefix) |
+| `nox.json` `version` | `X.Y.Z` |
+| `nox.json` `publish.ref` | `v{version}` |
 | `nox.json` `requires[0].ref` | `vX.Y.Z` |
 | `nox.lock` `packages[0].ref` | `vX.Y.Z` |
 | `nox.lock` `packages[0].repo` | `github.com/mburakmmm/aether` |

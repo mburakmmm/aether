@@ -1,6 +1,14 @@
 {
   "name": "aether",
+  "version": "0.18.0",
+  "description": "NestJS-inspired HTTP API framework for Nox",
+  "license": "MIT",
+  "repository": "github.com/mburakmmm/aether",
+  "tags": ["http", "framework", "openapi", "websocket"],
   "source": "nox",
+  "publish": {
+    "ref": "v{version}"
+  },
   "entry": "examples/hello_api/main.nox",
   "bin": {
     "name": "aether",
@@ -10,7 +18,7 @@
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.17.4"
+      "ref": "v0.18.0"
     }
   ]
 }

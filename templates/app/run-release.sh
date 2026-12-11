@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Production binary: export pool size before exec (Nox 1.29.5+ --release).
+# Production binary. Nox >= 2.9 grows the live pool; the export remains for child processes.
 set -euo pipefail
 cd "$(dirname "$0")"
 export AETHER_ENV="${AETHER_ENV:-production}"
