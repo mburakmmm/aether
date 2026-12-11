@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.1 — 2026-12-11
+
+- Scaffold `build` stays in `runtime.nox` and calls `app.build`. On Nox 2.9, taking a function from a module that imports a package is an `UndefinedVariable`, so `aether new` did not typecheck in 0.18.0
+
 ## 0.18.0 — 2026-12-11
 
 Nox floor moves to **2.9.0**.

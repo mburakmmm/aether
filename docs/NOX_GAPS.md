@@ -1,6 +1,6 @@
 # Nox sınırları — durum (noxc 2.9.0, 2026-12-11)
 
-Aether **0.18.0** **Nox ≥ 2.9.0** ister. Yayımlanmış 0.17.4 **≥ 2.2.113** üzerinde kalır. Tarihsel kanıt `docs/NOX_LIMITATIONS.md` içindedir.
+Aether **0.18.1** **Nox ≥ 2.9.0** ister. Yayımlanmış 0.17.4 **≥ 2.2.113** üzerinde kalır. Tarihsel kanıt `docs/NOX_LIMITATIONS.md` içindedir.
 
 Doğrulama bu makinede `noxc 2.9.0` ile yapıldı: `noxc check` tip hatasında çıkış kodu 1; `app.build` değer olarak geçilebiliyor; `serve_multicore(port, app.make_handle, n)` başka dosyadan tip kontrolünden geçiyor; aynı çağrı bir fonksiyon parametresiyle `NotCallable` kalıyor.
 
@@ -32,9 +32,10 @@ Doğrulama bu makinede `noxc 2.9.0` ile yapıldı: `noxc check` tip hatasında �
 
 ## Açık kalan
 
-1. **Fabrika parametre olamaz.** `serve_multicore` yalnız bu dosyadaki veya import edilen bir fonksiyon adını kabul eder. Dinleme matrisi `runtime.nox` / `hello_api` içinde kalır. İskelet `boot_factory` ile Event tutamacını işler. Tek işçili süreç dosya drain’ini kullanır.
-2. **Event yoklamalıdır.** `wait` 1 ms’den 5 ms’ye çıkar. Çekirdek futex’i yok. Mesaj taşımaz. Süreçler arası sinyal `nox.sharedmem` ile ayrıdır.
-3. **Hazır olma hook’u iptal edilmez.** Takılı bir DB çağrısı worker’ı tutar.
-4. **Windows `ip_family` yok sayılır.**
-5. **Tip yansıması / dekoratör handler.** `class_init_param_type` mangled ad döner. `decorator_handler` yalnız top-level fonksiyon içindir. `DtoSchema` elle yazılır.
-6. **Yerel path bağımlılığı.** Nox 2.8.2 `requires[]` içinde `"path"` kabul eder ve çalışma ağacını doğrudan yükler. Aether’in kendi pini etiket olarak kalır; tüketicinin manifestine `"."` yazmak yanlış ağacı bağlardı. `scripts/smoke_package.sh` kirli ağacı önbelleğe `rsync` etmeye devam eder.
+1. **Paket içe aktaran modülün işlevi değer olamaz.** `app.nox` `aether` içe aktardığında `app.build` bir argüman olarak `UndefinedVariable` verir; `app.build(host)` çağrısı geçerlidir. İskelet bu yüzden yerel bir `build` sarmalayıcısı tutar. Paket içermeyen iki yerel dosyada `mod.fn` değer olarak durur.
+2. **Fabrika parametre olamaz.** `serve_multicore` yalnız bu dosyadaki veya import edilen bir fonksiyon adını kabul eder. Dinleme matrisi `runtime.nox` / `hello_api` içinde kalır. İskelet `boot_factory` ile Event tutamacını işler. Tek işçili süreç dosya drain’ini kullanır.
+3. **Event yoklamalıdır.** `wait` 1 ms’den 5 ms’ye çıkar. Çekirdek futex’i yok. Mesaj taşımaz. Süreçler arası sinyal `nox.sharedmem` ile ayrıdır.
+4. **Hazır olma hook’u iptal edilmez.** Takılı bir DB çağrısı worker’ı tutar.
+5. **Windows `ip_family` yok sayılır.**
+6. **Tip yansıması / dekoratör handler.** `class_init_param_type` mangled ad döner. `decorator_handler` yalnız top-level fonksiyon içindir. `DtoSchema` elle yazılır.
+7. **Yerel path bağımlılığı.** Nox 2.8.2 `requires[]` içinde `"path"` kabul eder ve çalışma ağacını doğrudan yükler. Aether’in kendi pini etiket olarak kalır; tüketicinin manifestine `"."` yazmak yanlış ağacı bağlardı. `scripts/smoke_package.sh` kirli ağacı önbelleğe `rsync` etmeye devam eder.

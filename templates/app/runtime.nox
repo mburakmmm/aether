@@ -1,9 +1,10 @@
 # Listen loop for {{APP_NAME}}.
 # Nox >= 2.9 accepts serve_multicore factories defined here or imported.
 # A function parameter is still rejected, so the names stay in this file.
-# Worker slots reset module globals, so cfg is loaded here and build stays
-# the function in app.nox. make_handle's str is handler_config (drain Event
-# handle). boot_factory arms that handle before the worker boots.
+# Worker slots reset module globals, so cfg is loaded here. make_handle's str
+# is handler_config (drain Event handle). boot_factory arms that handle
+# before the worker boots. build is local: Nox 2.9 rejects a function taken
+# from a module that imports a package (UndefinedVariable). Calling it is fine.
 
 import nox.http
 from nox.http import HttpRequest, HttpResponse
@@ -12,29 +13,32 @@ import aether.application
 import aether.entry
 import aether.server
 import aether.config
-from aether.application import EMPTY_HEADERS
+from aether.application import Application, EMPTY_HEADERS
 from aether.config import Config
 
 cfg: Config = aether.config.load()
 
+def build(host: Application) -> None:
+    app.build(host)
+
 def handle(req: HttpRequest) -> HttpResponse:
     return aether.application.dispatch_from_parts(
-        req.method, req.target, req.body, req.headers, req.peer_addr, cfg, app.build, req.conn
+        req.method, req.target, req.body, req.headers, req.peer_addr, cfg, build, req.conn
     )
 
 def handle_bare(req: HttpRequest) -> HttpResponse:
     return aether.application.dispatch_from_parts(
-        req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, app.build
+        req.method, req.target, req.body, EMPTY_HEADERS, req.peer_addr, cfg, build
     )
 
 def make_handle(config: str) -> (HttpRequest) -> HttpResponse:
-    return aether.entry.boot_factory(cfg, app.build, True, True, config)
+    return aether.entry.boot_factory(cfg, build, True, True, config)
 
 def make_handle_bare(config: str) -> (HttpRequest) -> HttpResponse:
-    return aether.entry.boot_factory(cfg, app.build, False, True, config)
+    return aether.entry.boot_factory(cfg, build, False, True, config)
 
 def serve() -> None:
-    aether.application.boot_for_serve(cfg, app.build)
+    aether.application.boot_for_serve(cfg, build)
     aether.server.print_listen(cfg, aether.server.serve_mode(cfg, False))
     try:
         workers: int = aether.server.effective_workers(cfg)

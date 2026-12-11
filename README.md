@@ -5,7 +5,7 @@
 **NestJS-inspired API / backend framework for [Nox](https://github.com/mburakmmm/nox-lang).**  
 Pythonic modules, closure-based DI, guards / pipes / interceptors, typed DTOs, OpenAPI + Swagger UI, WebSocket gateways, and SQLite job queues.
 
-**Version:** 0.18.0 · **License:** MIT · **Requires Nox ≥ 2.9.0**  
+**Version:** 0.18.1 · **License:** MIT · **Requires Nox ≥ 2.9.0**  
 Package name: `aether` · Repo: [github.com/mburakmmm/aether](https://github.com/mburakmmm/aether)
 
 > Independent of [Nyx](https://github.com/mburakmmm/nyx) (Rails-style full-stack). Use **Aether** for HTTP APIs; use **Nyx** for monolithic HTML apps.
@@ -24,7 +24,7 @@ Add to your app’s `nox.json`:
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.18.0"
+      "ref": "v0.18.1"
     }
   ]
 }
@@ -44,7 +44,7 @@ AETHER_ENV=development AETHER_WORKERS=1 NOX_POOL_WORKERS=1 noxc run main.nox
 ### CLI scaffold
 
 ```sh
-noxc install github.com/mburakmmm/aether@v0.18.0
+noxc install github.com/mburakmmm/aether@v0.18.1
 aether new myapi
 cd myapi && noxc fetch && chmod +x run.sh && ./run.sh
 ```
@@ -108,6 +108,10 @@ finally:
 Dogfood: in-tree `examples/hello_api` (`/api/users…`) and the sibling reference app [`aether-demo`](https://github.com/mburakmmm/aether-demo) (Postgres + JWT + OpenAPI + health/drain).
 
 ---
+
+## What’s new in 0.18.1
+
+`aether new` typechecks on Nox 2.9. The listen loop calls `app.build`; it does not pass that function as a value.
 
 ## What’s new in 0.18.0
 

@@ -1,6 +1,6 @@
 {
   "name": "aether",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "NestJS-inspired HTTP API framework for Nox",
   "license": "MIT",
   "repository": "github.com/mburakmmm/aether",
@@ -18,7 +18,7 @@
     {
       "alias": "aether",
       "repo": "github.com/mburakmmm/aether",
-      "ref": "v0.18.0"
+      "ref": "v0.18.1"
     }
   ]
 }

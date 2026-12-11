@@ -65,7 +65,7 @@ Reference proof: sibling **[aether-demo](https://github.com/mburakmmm/aether-dem
 
 ## 1.0 candidate checklist
 
-- [x] Nox floor pinned (0.18.0 is ≥ 2.9.0; 0.17.4 stays ≥ 2.2.113)
+- [x] Nox floor pinned (0.18.1 is ≥ 2.9.0; 0.17.4 stays ≥ 2.2.113)
 - [x] Operations contract published (`docs/OPERATIONS.md`)
 - [x] Public surface listed (this file)
 - [x] Semver / breaking policy (`docs/SEMVER.md`)
